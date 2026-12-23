@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>AvalonyxiA 管理画面</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: #101312; color: #e8efec;
+    font-family: -apple-system, "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+    font-size: 15px; line-height: 1.55;
+  }
+  a { color: #7fe7c4; }
+  button, input, select, textarea { font: inherit; }
+  .topbar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;
+    background: #000; border-bottom: 2px solid #2ee6a8;
+    padding: 10px 16px; position: sticky; top: 0; z-index: 10;
+  }
+  .topbar h1 { font-size: 18px; margin: 0; letter-spacing: .04em; }
+  .topbar h1 .mint { color: #2ee6a8; }
+  .topbar .spacer { flex: 1; }
+  .topbar .user { color: #9db8ae; font-size: 13px; }
+  .btn {
+    background: #17352a; color: #d9fff1; border: 1px solid #2ee6a8;
+    border-radius: 6px; padding: 7px 14px; cursor: pointer;
+  }
+  .btn:hover { background: #1e4a39; }
+  .btn.primary { background: #2ee6a8; color: #04241a; font-weight: 700; }
+  .btn.primary:hover { background: #5ff0bf; }
+  .btn.danger { background: #3a1518; border-color: #e05a63; color: #ffd7da; }
+  .btn.danger:hover { background: #571e23; }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .layout { display: flex; align-items: flex-start; gap: 0; }
+  .list-pane {
+    width: 360px; min-width: 280px; max-width: 100%;
+    border-right: 1px solid #26332e; padding: 14px;
+    position: sticky; top: 53px; max-height: calc(100vh - 53px);
+    overflow-y: auto;
+  }
+  .editor-pane { flex: 1; min-width: 0; padding: 14px 18px 60px; }
+  .filters { display: flex; gap: 8px; margin-bottom: 8px; }
+  .filters input[type="search"] { flex: 1; min-width: 0; }
+  input[type="text"], input[type="number"], input[type="search"],
+  select, textarea {
+    background: #171d1a; color: #e8efec; border: 1px solid #33463d;
+    border-radius: 6px; padding: 8px 10px; width: 100%;
+  }
+  input:focus, select:focus, textarea:focus {
+    outline: 2px solid #2ee6a8; outline-offset: 0; border-color: #2ee6a8;
+  }
+  .count { color: #9db8ae; font-size: 13px; margin: 4px 0 10px; }
+  .review-item {
+    display: flex; gap: 10px; width: 100%; text-align: left;
+    background: none; border: 0; border-bottom: 1px solid #22302a;
+    color: inherit; padding: 8px 6px; cursor: pointer; align-items: center;
+  }
+  .review-item:hover { background: #182420; }
+  .review-item.selected { background: #17352a; }
+  .review-item img { width: 34px; height: 34px; object-fit: cover; background: #222; flex: none; }
+  .review-item .main { flex: 1; min-width: 0; }
+  .review-item .artist { display: block; font-weight: 700; font-size: 13px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .review-item .album { display: block; color: #b9cdc4; font-size: 13px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .badge {
+    flex: none; font-size: 11px; padding: 2px 7px; border-radius: 99px;
+    border: 1px solid #2ee6a8; color: #7fe7c4;
+  }
+  .badge.draft { border-color: #8a7a3a; color: #e8d488; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-weight: 700; font-size: 13px; margin-bottom: 5px; }
+  .field .hint { color: #9db8ae; font-size: 12px; margin-top: 4px; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; }
+  .row .field { flex: 1; min-width: 130px; }
+  textarea#body {
+    min-height: 340px; font-family: ui-monospace, Menlo, Consolas, monospace;
+    font-size: 13.5px; line-height: 1.6;
+  }
+  .jacket-preview { width: 120px; height: 120px; object-fit: cover;
+    background: #222; border: 1px solid #33463d; display: block; margin-bottom: 8px; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
+    border-top: 1px solid #26332e; padding-top: 16px; margin-top: 6px; }
+  .msg { margin: 0 0 14px; padding: 10px 14px; border-radius: 6px; display: none; }
+  .msg.ok { display: block; background: #123528; border: 1px solid #2ee6a8; }
+  .msg.err { display: block; background: #3a1518; border: 1px solid #e05a63; }
+  .editor-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+  .editor-head h2 { font-size: 17px; margin: 0 0 4px; }
+  .editor-head .meta { color: #9db8ae; font-size: 13px; }
+  @media (max-width: 820px) {
+    .layout { flex-direction: column; }
+    .list-pane {
+      width: 100%; position: static; max-height: 46vh;
+      border-right: 0; border-bottom: 1px solid #26332e;
+    }
+    .editor-pane { width: 100%; }
+    textarea#body { min-height: 240px; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <h1>AvalonyxiA <span class="mint">管理画面</span></h1>
+  <a href="/" target="_blank" rel="noopener">公開サイトを見る ↗</a>
+  <span class="spacer"></span>
+  <span class="user" id="userEmail"></span>
+  <button class="btn" type="button" id="newBtn">＋ 新規レビュー</button>
+</header>
+
+<div class="layout">
+  <aside class="list-pane">
+    <div class="filters">
+      <input type="search" id="search" placeholder="アーティスト / アルバムで検索" aria-label="検索">
+      <select id="statusFilter" aria-label="状態で絞り込み" style="width:auto">
+        <option value="">すべて</option>
+        <option value="publish">公開中</option>
+        <option value="draft">下書き</option>
+      </select>
+    </div>
+    <p class="count" id="listCount">読み込み中…</p>
+    <div id="reviewList"></div>
+    <p><button class="btn" type="button" id="moreBtn" hidden>さらに表示</button></p>
+  </aside>
+
+  <main class="editor-pane">
+    <p class="msg" id="msg" role="status"></p>
+    <div class="editor-head">
+      <h2 id="editorTitle">新規レビュー</h2>
+      <span class="meta" id="editorMeta"></span>
+    </div>
+
+    <form id="editForm">
+      <div class="row">
+        <div class="field" style="flex:2">
+          <label for="artist">アーティスト *</label>
+          <input type="text" id="artist" autocomplete="off">
+        </div>
+        <div class="field" style="flex:2">
+          <label for="album">アルバム *</label>
+          <input type="text" id="album" autocomplete="off">
+        </div>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="year">リリース年</label>
+          <input type="number" id="year" min="1900" max="2100" step="1" placeholder="例: 1996">
+        </div>
+        <div class="field">
+          <label for="label">レーベル</label>
+          <input type="text" id="label" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="score">Score（0–100）</label>
+          <input type="number" id="score" min="0" max="100" step="1" placeholder="下書きは空欄可">
+        </div>
+        <div class="field">
+          <label for="initial">頭文字</label>
+          <input type="text" id="initial" autocomplete="off" placeholder="自動">
+          <p class="hint">空欄ならアーティスト名から自動（THE… は「T (THE)」）。</p>
+        </div>
+        <div class="field">
+          <label for="status">状態</label>
+          <select id="status">
+            <option value="draft">下書き</option>
+            <option value="publish">公開</option>
+          </select>
+          <p class="hint">公開にはリリース年とScoreが必要です。</p>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="artwork">ジャケット（ファイル名）</label>
+        <img class="jacket-preview" id="jacketPreview" alt="ジャケットプレビュー">
+        <input type="text" id="artwork" autocomplete="off"
+               placeholder="例: uli_jon_roth-1st.jpg（既存）/ upload:…（アップロード）">
+        <p class="hint">
+          新しい画像はここからアップロード（JPEG/PNG/WebP/GIF/AVIF、2MBまで）。
+          アップロードするとファイル名欄に <code>upload:…</code> が入ります。
+        </p>
+        <p>
+          <input type="file" id="jacketFile" accept="image/jpeg,image/png,image/webp,image/gif,image/avif">
+          <button class="btn" type="button" id="uploadBtn">ジャケットをアップロード</button>
+        </p>
+      </div>
+
+      <div class="field">
+        <label for="body">本文（HTML）</label>
+        <textarea id="body" spellcheck="false"
+          placeholder="&lt;p&gt;本文…&lt;/p&gt;"></textarea>
+        <p class="hint">HTMLのまま保存され、公開ページにそのまま表示されます。</p>
+      </div>
+
+      <div class="actions">
+        <button class="btn primary" type="submit" id="saveBtn">保存する</button>
+        <button class="btn" type="button" id="newBtn2">新規レビュー</button>
+        <span class="spacer" style="flex:1"></span>
+        <button class="btn danger" type="button" id="deleteBtn" hidden>このレビューを削除</button>
+      </div>
+    </form>
+  </main>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var PAGE = 200;
+  var reviews = [];       // list summaries from /api/admin/reviews
+  var shown = PAGE;
+  var currentId = null;   // null = new review
+  var lastAutoInitial = "";
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function jacketUrl(artwork) {
+    if (!artwork) return "";
+    if (artwork.indexOf("upload:") === 0) {
+      return "/api/jackets/" + encodeURIComponent(artwork.slice(7));
+    }
+    return "/assets/cd_artwork/" + artwork;
+  }
+  function autoInitial(artist) {
+    var a = String(artist || "").trim().toUpperCase();
+    if (/^THE\s/.test(a)) return "T (THE)";
+    var m = a.match(/[A-Z0-9]/);
+    return m ? m[0] : "";
+  }
+  function showMsg(text, ok) {
+    var el = $("msg");
+    el.textContent = text;
+    el.className = "msg " + (ok ? "ok" : "err");
+    if (ok) setTimeout(function () { el.className = "msg"; }, 4000);
+  }
+
+  function api(path, options) {
+    options = options || {};
+    options.headers = { "content-type": "application/json" };
+    return fetch(path, options).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        if (!res.ok) {
+          throw new Error(
+            res.status === 401
+              ? "ログインが必要です（Cloudflare Access）。"
+              : (data.error || ("エラー " + res.status))
+          );
+        }
+        return data;
+      });
+    });
+  }
+
+  /* ---------- list ---------- */
+  function filtered() {
+    var q = $("search").value.trim().toLowerCase();
+    var status = $("statusFilter").value;
+    return reviews.filter(function (r) {
+      if (status && r.status !== status) return false;
+      if (!q) return true;
+      return (r.artist + " " + r.album + " " + r.label + " " + (r.year || ""))
+        .toLowerCase().indexOf(q) !== -1;
+    });
+  }
+
+  function renderList() {
+    var list = filtered();
+    var pub = reviews.filter(function (r) { return r.status === "publish"; }).length;
+    $("listCount").textContent =
+      "全" + reviews.length + "件（公開 " + pub + " / 下書き " +
+      (reviews.length - pub) + "）中 " + list.length + "件が該当";
+    $("reviewList").innerHTML = list.slice(0, shown).map(function (r) {
+      var url = jacketUrl(r.artwork);
+      return '<button type="button" class="review-item' +
+        (r.id === currentId ? " selected" : "") + '" data-id="' + r.id + '">' +
+        (url ? '<img src="' + esc(url) + '" alt="" loading="lazy">' : '<img alt="">') +
+        '<span class="main"><span class="artist">' + esc(r.artist) + "</span>" +
+        '<span class="album">' + esc(r.album) +
+        (r.year ? "（" + r.year + "）" : "") +
+        (r.score == null ? "" : " / Score " + r.score) + "</span></span>" +
+        '<span class="badge' + (r.status === "draft" ? " draft" : "") + '">' +
+        (r.status === "draft" ? "下書き" : "公開") + "</span></button>";
+    }).join("");
+    $("moreBtn").hidden = list.length <= shown;
+  }
+
+  function loadList(keepSelection) {
+    return api("/api/admin/reviews").then(function (data) {
+      reviews = data.reviews || [];
+      renderList();
+      if (!keepSelection) return;
+    }).catch(function (e) { showMsg(e.message, false); });
+  }
+
+  /* ---------- editor ---------- */
+  function setPreview() {
+    var url = jacketUrl($("artwork").value.trim());
+    var img = $("jacketPreview");
+    img.src = url || "";
+    img.style.visibility = url ? "visible" : "hidden";
+  }
+
+  function fillForm(r) {
+    currentId = r ? r.id : null;
+    $("artist").value = r ? r.artist : "";
+    $("album").value = r ? r.album : "";
+    $("year").value = r && r.year != null ? r.year : "";
+    $("label").value = r ? r.label : "";
+    $("score").value = r && r.score != null ? r.score : "";
+    $("initial").value = r ? r.initial : "";
+    lastAutoInitial = autoInitial($("artist").value);
+    $("status").value = r ? r.status : "draft";
+    $("artwork").value = r ? r.artwork : "";
+    $("body").value = r ? (r.body || "") : "";
+    $("editorTitle").textContent = r ? (r.artist + " / " + r.album) : "新規レビュー";
+    $("editorMeta").textContent = r
+      ? ("ID " + r.id + (r.updated_at ? " ・ 更新 " + r.updated_at.slice(0, 10) : ""))
+      : "";
+    $("deleteBtn").hidden = !r;
+    setPreview();
+    renderList();
+  }
+
+  function openReview(id) {
+    api("/api/admin/reviews/" + id).then(function (data) {
+      fillForm(data.review);
+      if (window.innerWidth <= 820) {
+        document.querySelector(".editor-pane").scrollIntoView();
+      }
+    }).catch(function (e) { showMsg(e.message, false); });
+  }
+
+  function formValue() {
+    return {
+      artist: $("artist").value.trim(),
+      album: $("album").value.trim(),
+      year: $("year").value === "" ? null : Number($("year").value),
+      label: $("label").value.trim(),
+      score: $("score").value === "" ? null : Number($("score").value),
+      initial: $("initial").value.trim(),
+      artwork: $("artwork").value.trim(),
+      body: $("body").value,
+      status: $("status").value
+    };
+  }
+
+  /* ---------- events ---------- */
+  $("reviewList").addEventListener("click", function (e) {
+    var btn = e.target.closest ? e.target.closest(".review-item") : null;
+    if (btn) openReview(Number(btn.getAttribute("data-id")));
+  });
+  $("search").addEventListener("input", function () { shown = PAGE; renderList(); });
+  $("statusFilter").addEventListener("change", function () { shown = PAGE; renderList(); });
+  $("moreBtn").addEventListener("click", function () { shown += PAGE; renderList(); });
+
+  function newReview() { fillForm(null); $("artist").focus(); }
+  $("newBtn").addEventListener("click", newReview);
+  $("newBtn2").addEventListener("click", newReview);
+
+  $("artist").addEventListener("input", function () {
+    var auto = autoInitial($("artist").value);
+    // Follow the artist name until the initial is edited by hand.
+    if (!$("initial").value || $("initial").value === lastAutoInitial) {
+      $("initial").value = auto;
+    }
+    lastAutoInitial = auto;
+  });
+  $("artwork").addEventListener("input", setPreview);
+
+  $("editForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var value = formValue();
+    if (!value.artist || !value.album) {
+      showMsg("アーティストとアルバムは必須です。", false); return;
+    }
+    if (value.status === "publish" && (value.score == null || value.year == null)) {
+      showMsg("公開するにはリリース年とScoreが必要です。", false); return;
+    }
+    $("saveBtn").disabled = true;
+    var req = currentId == null
+      ? api("/api/admin/reviews", { method: "POST", body: JSON.stringify(value) })
+      : api("/api/admin/reviews/" + currentId,
+            { method: "PUT", body: JSON.stringify(value) });
+    req.then(function (data) {
+      showMsg("保存しました（" +
+        (data.review.status === "publish" ? "公開中" : "下書き") + "）。", true);
+      return loadList(true).then(function () { fillForm(data.review); });
+    }).catch(function (err) {
+      showMsg(err.message, false);
+    }).then(function () { $("saveBtn").disabled = false; });
+  });
+
+  $("deleteBtn").addEventListener("click", function () {
+    if (currentId == null) return;
+    var name = $("artist").value + " / " + $("album").value;
+    if (!window.confirm("「" + name + "」を削除しますか？この操作は戻せません。")) return;
+    api("/api/admin/reviews/" + currentId, { method: "DELETE" })
+      .then(function () {
+        showMsg("削除しました。", true);
+        fillForm(null);
+        return loadList(true);
+      })
+      .catch(function (e) { showMsg(e.message, false); });
+  });
+
+  $("uploadBtn").addEventListener("click", function () {
+    var file = $("jacketFile").files && $("jacketFile").files[0];
+    if (!file) { showMsg("アップロードする画像ファイルを選んでください。", false); return; }
+    if (file.size > 2 * 1024 * 1024) {
+      showMsg("ジャケット画像は2MBまでです。", false); return;
+    }
+    var reader = new FileReader();
+    reader.onload = function () {
+      var dataUrl = String(reader.result || "");
+      var b64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
+      $("uploadBtn").disabled = true;
+      api("/api/admin/jackets", {
+        method: "POST",
+        body: JSON.stringify({
+          filename: file.name,
+          contentType: file.type,
+          dataBase64: b64
+        })
+      }).then(function (data) {
+        $("artwork").value = data.artwork;
+        setPreview();
+        showMsg("ジャケットをアップロードしました。保存すると反映されます。", true);
+      }).catch(function (e) {
+        showMsg(e.message, false);
+      }).then(function () { $("uploadBtn").disabled = false; });
+    };
+    reader.onerror = function () { showMsg("ファイルを読めませんでした。", false); };
+    reader.readAsDataURL(file);
+  });
+
+  /* ---------- init ---------- */
+  api("/api/admin/me").then(function (data) {
+    $("userEmail").textContent = data.email || "";
+  }).catch(function () { /* list load will surface the error */ });
+  fillForm(null);
+  loadList(false);
+})();
+</script>
+</body>
+</html>
