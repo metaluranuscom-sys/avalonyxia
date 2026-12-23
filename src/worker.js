@@ -493,7 +493,10 @@ async function serveJacket(env, request, name) {
     "SELECT content_type, data FROM jackets WHERE name = ?"
   ).bind(name).first();
   if (!row) return fail(404, "jacket not found");
-  return new Response(row.data, {
+  const bytes = row.data instanceof ArrayBuffer ? row.data
+    : Array.isArray(row.data) ? new Uint8Array(row.data)
+    : row.data;
+  return new Response(bytes, {
     headers: {
       "content-type": row.content_type,
       "cache-control": "public, max-age=31536000, immutable",
