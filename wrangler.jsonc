@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "avalonyxia",
+  "compatibility_date": "2026-12-17",
+  "observability": {
+    "enabled": true
+  },
+  "build": {
+    "command": "python3 tools/build.py"
+  },
+  "assets": {
+    "directory": "./dist"
+  }
+}
