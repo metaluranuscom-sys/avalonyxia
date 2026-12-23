@@ -16,7 +16,7 @@
     // straight from static assets (jackets, etc.).
     // Note: /index.html requested directly bypasses the Worker and shows
     // the inline static data; "/" is the canonical entry.
-    "run_worker_first": ["/", "/admin", "/admin/*", "/api/*"]
+    "run_worker_first": ["/", "/r/*", "/admin", "/admin/*", "/api/*"]
   },
   "d1_databases": [
     {
