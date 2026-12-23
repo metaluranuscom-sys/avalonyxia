@@ -80,6 +80,8 @@
   .field .hint { color: #9db8ae; font-size: 12px; margin-top: 4px; }
   .row { display: flex; gap: 12px; flex-wrap: wrap; }
   .row .field { flex: 1; min-width: 130px; }
+  .tagbar { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px; }
+  .tagbar .btn { padding:5px 10px; font-size:13px; }
   textarea#body {
     min-height: 340px; font-family: ui-monospace, Menlo, Consolas, monospace;
     font-size: 13.5px; line-height: 1.6;
@@ -228,6 +230,18 @@
 
       <div class="field">
         <label for="body">本文（HTML）</label>
+        <div class="tagbar" id="tagbar" aria-label="タグボタン">
+          <button class="btn" type="button" data-tag="b" title="曲番号など"><b>b</b> 太字</button>
+          <button class="btn" type="button" data-tag="strong"><strong>strong</strong></button>
+          <button class="btn" type="button" data-tag="em"><em>em</em> 斜体</button>
+          <button class="btn" type="button" data-tag="p">p 段落</button>
+          <button class="btn" type="button" data-insert="&lt;br&gt;\n">br 改行</button>
+          <button class="btn" type="button" data-insert="\n&lt;hr&gt;\n">hr 区切り</button>
+          <button class="btn" type="button" data-tag="blockquote">blockquote 引用</button>
+          <button class="btn" type="button" id="scoreTagBtn">評価テンプレ</button>
+          <button class="btn" type="button" id="linkTagBtn">a リンク</button>
+          <button class="btn" type="button" data-tag="del"><del>del</del></button>
+        </div>
         <textarea id="body" spellcheck="false"
           placeholder="&lt;p&gt;本文…&lt;/p&gt;"></textarea>
         <p class="hint">HTMLのまま保存され、公開ページにそのまま表示されます。</p>
@@ -483,6 +497,39 @@
     });
   });
 
+
+  /* ---------- body tag buttons ---------- */
+  function insertBody(text, selStart, selEnd) {
+    var ta = $("body"), start = ta.selectionStart, end = ta.selectionEnd;
+    ta.value = ta.value.slice(0, start) + text + ta.value.slice(end);
+    ta.focus();
+    ta.setSelectionRange(start + selStart, start + selEnd);
+  }
+  function wrapTag(tag) {
+    var ta = $("body"), sel = ta.value.slice(ta.selectionStart, ta.selectionEnd);
+    var open = "<" + tag + ">", close = "</" + tag + ">";
+    insertBody(open + sel + close, open.length, open.length + sel.length);
+  }
+  $("tagbar").addEventListener("click", function (e) {
+    var btn = e.target.closest("button"); if (!btn) return;
+    if (btn.dataset.tag) { wrapTag(btn.dataset.tag); return; }
+    if (btn.dataset.insert) {
+      var t = btn.dataset.insert.replace(/\\n/g, "\n");
+      insertBody(t, t.length, t.length); return;
+    }
+    if (btn.id === "scoreTagBtn") {
+      var sc = $("score").value || "";
+      var t2 = "\n<blockquote>評価：<span class=\"score\">" + sc + "</span></blockquote>\n";
+      var at = sc ? t2.length - 1 : t2.indexOf("</span>");
+      insertBody(t2, at, at); return;
+    }
+    if (btn.id === "linkTagBtn") {
+      var url = prompt("リンク先URL", "https://"); if (!url) return;
+      var ta = $("body"), sel = ta.value.slice(ta.selectionStart, ta.selectionEnd) || "リンク";
+      var open = '<a href="' + url.replace(/"/g, "&quot;") + '">';
+      insertBody(open + sel + "</a>", open.length, open.length + sel.length);
+    }
+  });
 
   /* ---------- theme ---------- */
   function currentTheme() {
