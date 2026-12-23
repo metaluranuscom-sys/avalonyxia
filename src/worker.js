@@ -328,14 +328,30 @@ function loginPage(env) {
     '<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width, initial-scale=1">' +
     '<meta name="robots" content="noindex, nofollow">' +
-    '<title>AvalonyxiA 管理画面 ログイン</title><style>' +
+    '<title>AvalonyxiA 管理画面 ログイン</title>' +
+    '<script>(function(){try{var t=localStorage.getItem("avalonyxia-admin-theme");' +
+    'if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</' + 'script><style>' +
     'body{background:#0b0f0e;color:#e8f0ec;font-family:sans-serif;' +
     'display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0}' +
     '.box{text-align:center;padding:24px}h1{font-size:20px;font-weight:600}' +
     '.mint{color:#7fe3c3}.err{color:#ff9d9d;font-size:14px;max-width:420px}' +
     '#gbtn{display:flex;justify-content:center;margin-top:20px}' +
+    '#themeToggle{margin-top:22px;background:#17352a;color:#d9fff1;border:1px solid #2ee6a8;' +
+    'border-radius:6px;padding:7px 14px;cursor:pointer;font:inherit}' +
+    'html[data-theme="light"] body{background:#f5f2ea;color:#22302a}' +
+    'html[data-theme="light"] .mint{color:#0a9a72}' +
+    'html[data-theme="light"] .err{color:#b02a33}' +
+    'html[data-theme="light"] #themeToggle{background:#e2f4ec;color:#0b4a38;border-color:#0a9a72}' +
     '</style></head><body><div class="box">' +
     '<h1>AvalonyxiA <span class="mint">管理画面</span></h1>' + setup +
+    '<p><button id="themeToggle" type="button">ライト</button></p>' +
+    '<script>(function(){var b=document.getElementById("themeToggle");' +
+    'function cur(){return document.documentElement.getAttribute("data-theme")==="light"?"light":"dark";}' +
+    'b.textContent=cur()==="light"?"ダーク":"ライト";' +
+    'b.onclick=function(){var t=cur()==="light"?"dark":"light";' +
+    'document.documentElement.setAttribute("data-theme",t);' +
+    'try{localStorage.setItem("avalonyxia-admin-theme",t);}catch(e){}' +
+    'b.textContent=t==="light"?"ダーク":"ライト";};})();</' + 'script>' +
     '</div></body></html>';
   return new Response(html, {
     status: 200,

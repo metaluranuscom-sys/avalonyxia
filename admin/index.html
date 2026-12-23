@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>AvalonyxiA 管理画面</title>
+<script>
+  (function(){try{var t=localStorage.getItem("avalonyxia-admin-theme");
+  if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();
+</script>
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; }
@@ -99,6 +103,40 @@
     .editor-pane { width: 100%; }
     textarea#body { min-height: 240px; }
   }
+
+  /* light theme */
+  html[data-theme="light"] body { background:#f5f2ea; color:#22302a; }
+  html[data-theme="light"] a { color:#0a7a5c; }
+  html[data-theme="light"] .topbar { background:#fdfbf5; }
+  html[data-theme="light"] .topbar h1 .mint { color:#0a9a72; }
+  html[data-theme="light"] .topbar .user,
+  html[data-theme="light"] .count,
+  html[data-theme="light"] .field .hint,
+  html[data-theme="light"] .editor-head .meta { color:#5c7268; }
+  html[data-theme="light"] .btn { background:#e2f4ec; color:#0b4a38; border-color:#0a9a72; }
+  html[data-theme="light"] .btn:hover { background:#cdeadd; }
+  html[data-theme="light"] .btn.primary { background:#12b886; color:#fff; }
+  html[data-theme="light"] .btn.primary:hover { background:#0a9a72; }
+  html[data-theme="light"] .btn.danger { background:#fbe9ea; border-color:#d64550; color:#8c1d26; }
+  html[data-theme="light"] .btn.danger:hover { background:#f6d3d6; }
+  html[data-theme="light"] .list-pane { border-right-color:#d8d2c2; }
+  html[data-theme="light"] input[type="text"], html[data-theme="light"] input[type="number"],
+  html[data-theme="light"] input[type="search"], html[data-theme="light"] select,
+  html[data-theme="light"] textarea { background:#fffdf7; color:#22302a; border-color:#b9c4ba; }
+  html[data-theme="light"] .review-item { border-bottom-color:#e0dac9; }
+  html[data-theme="light"] .review-item:hover { background:#efe9da; }
+  html[data-theme="light"] .review-item.selected { background:#d9f0e4; }
+  html[data-theme="light"] .review-item img { background:#e5e0d0; }
+  html[data-theme="light"] .review-item .album { color:#4d6357; }
+  html[data-theme="light"] .badge { border-color:#0a9a72; color:#0a7a5c; }
+  html[data-theme="light"] .badge.draft { border-color:#a68a2e; color:#7a6210; }
+  html[data-theme="light"] .jacket-preview { background:#e5e0d0; border-color:#b9c4ba; }
+  html[data-theme="light"] .actions { border-top-color:#d8d2c2; }
+  html[data-theme="light"] .msg.ok { background:#d9f0e4; border-color:#0a9a72; }
+  html[data-theme="light"] .msg.err { background:#fbe9ea; border-color:#d64550; }
+  @media (max-width: 820px) {
+    html[data-theme="light"] .list-pane { border-bottom-color:#d8d2c2; }
+  }
 </style>
 </head>
 <body>
@@ -108,6 +146,7 @@
   <span class="spacer"></span>
   <span class="user" id="userEmail"></span>
   <button class="btn" type="button" id="newBtn">＋ 新規レビュー</button>
+  <button class="btn" type="button" id="themeToggle" aria-label="テーマ切替">ライト</button>
   <button class="btn" type="button" id="logoutBtn">ログアウト</button>
 </header>
 
@@ -442,6 +481,21 @@
     fetch("/api/admin/logout", { method: "POST" }).then(function () {
       location.reload();
     });
+  });
+
+
+  /* ---------- theme ---------- */
+  function currentTheme() {
+    return document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+  }
+  function applyTheme(t) {
+    document.documentElement.setAttribute("data-theme", t);
+    try { localStorage.setItem("avalonyxia-admin-theme", t); } catch (e) {}
+    $("themeToggle").textContent = t === "light" ? "ダーク" : "ライト";
+  }
+  $("themeToggle").textContent = currentTheme() === "light" ? "ダーク" : "ライト";
+  $("themeToggle").addEventListener("click", function () {
+    applyTheme(currentTheme() === "light" ? "dark" : "light");
   });
 
   /* ---------- init ---------- */
