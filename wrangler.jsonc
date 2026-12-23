@@ -3,6 +3,9 @@
   "name": "avalonyxia",
   "main": "src/worker.js",
   "compatibility_date": "2025-01-01",
+  // Admin auth vars (GOOGLE_CLIENT_ID / ADMIN_EMAIL / SESSION_SECRET) are
+  // set in the dashboard, never in this repo; keep them across deploys.
+  "keep_vars": true,
   "build": {
     "command": "python3 tools/build.py"
   },
@@ -22,12 +25,5 @@
       // TODO: replace with the real D1 database_id before deploying.
       "database_id": "f2ac591f-8cf7-4b7e-8242-67a836275cda"
     }
-  ],
-  "vars": {
-    // Cloudflare Access team name (the <team> in
-    // https://<team>.cloudflareaccess.com). Empty = admin fails closed (401).
-    "ACCESS_TEAM_DOMAIN": "",
-    // Access application AUD tag; checked when set.
-    "ACCESS_AUD": ""
-  }
+  ]
 }

@@ -108,6 +108,7 @@
   <span class="spacer"></span>
   <span class="user" id="userEmail"></span>
   <button class="btn" type="button" id="newBtn">＋ 新規レビュー</button>
+  <button class="btn" type="button" id="logoutBtn">ログアウト</button>
 </header>
 
 <div class="layout">
@@ -246,7 +247,7 @@
         if (!res.ok) {
           throw new Error(
             res.status === 401
-              ? "ログインが必要です（Cloudflare Access）。"
+              ? "ログインが必要です。再読み込みしてGoogleでログインしてください。"
               : (data.error || ("エラー " + res.status))
           );
         }
@@ -435,6 +436,12 @@
     };
     reader.onerror = function () { showMsg("ファイルを読めませんでした。", false); };
     reader.readAsDataURL(file);
+  });
+
+  $("logoutBtn").addEventListener("click", function () {
+    fetch("/api/admin/logout", { method: "POST" }).then(function () {
+      location.reload();
+    });
   });
 
   /* ---------- init ---------- */

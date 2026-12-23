@@ -5,13 +5,18 @@
 //                                 swaps in live data from /api/public/reviews
 //   GET  /api/public/reviews      published reviews, public shape (read-only)
 //   GET  /api/jackets/<name>      uploaded jacket image (public, for the site)
-//   GET  /admin, /admin/          admin UI, only after Cloudflare Access auth
-//   /api/admin/*                  admin CRUD + jacket upload (Access auth)
+//   GET  /admin, /admin/          admin UI (Google login page when signed out)
+//   POST /api/admin/login         Google ID token -> session cookie
+//   POST /api/admin/logout        clear session cookie
+//   /api/admin/*                  admin CRUD + jacket upload (session auth)
 //   everything else               static assets (env.ASSETS)
 //
-// Auth: Cloudflare Access JWT (Cf-Access-Jwt-Assertion) verified RS256
-// against the team certs endpoint. If ACCESS_TEAM_DOMAIN is unset or
-// verification fails, /admin and /api/admin/* return 401 (fail closed).
+// Auth: Google Identity Services ID token, verified RS256 against
+// Google's JWKS (aud = GOOGLE_CLIENT_ID, email_verified, and email must
+// equal ADMIN_EMAIL), exchanged for an HMAC-signed session cookie
+// (SESSION_SECRET). No client secret, no Cloudflare Access / Zero Trust.
+// If any of GOOGLE_CLIENT_ID / ADMIN_EMAIL / SESSION_SECRET is unset,
+// admin stays closed (setup message on /admin, 401 on the API).
 //
 // Data: D1 (binding DB). Tables are created on first API use; if the
 // reviews table is empty it is seeded from the /data/seed.json asset
@@ -144,16 +149,21 @@ async function initDb(env, request) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Cloudflare Access auth                                              */
+/* Google login + session cookie                                       */
 /* ------------------------------------------------------------------ */
 
-let certCache = { domain: "", keys: null, expires: 0 };
+const SESSION_COOKIE = "avalonyxia_admin";
+const SESSION_MAX_AGE = 30 * 24 * 60 * 60; // 30 days
 
-function teamDomain(env) {
-  let d = String(env.ACCESS_TEAM_DOMAIN || "").trim().toLowerCase();
-  d = d.replace(/^https?:\/\//, "").replace(/\/.*$/, "");
-  d = d.replace(/\.cloudflareaccess\.com$/, "");
-  return d;
+function authConfig(env) {
+  const clientId = String(env.GOOGLE_CLIENT_ID || "").trim();
+  const adminEmail = String(env.ADMIN_EMAIL || "").trim().toLowerCase();
+  const secret = String(env.SESSION_SECRET || "");
+  const missing = [];
+  if (!clientId) missing.push("GOOGLE_CLIENT_ID");
+  if (!adminEmail) missing.push("ADMIN_EMAIL");
+  if (secret.length < 16) missing.push("SESSION_SECRET (16文字以上のランダム文字列)");
+  return { clientId, adminEmail, secret, missing };
 }
 
 function b64urlToBytes(s) {
@@ -165,75 +175,186 @@ function b64urlToBytes(s) {
   return bytes;
 }
 
-async function accessKeys(domain) {
+function bytesToB64url(bytes) {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+let googleKeyCache = { keys: null, expires: 0 };
+
+async function googleKeys() {
   const now = Date.now();
-  if (certCache.domain === domain && certCache.keys && certCache.expires > now) {
-    return certCache.keys;
-  }
-  const res = await fetch(
-    "https://" + domain + ".cloudflareaccess.com/cdn-cgi/access/certs"
-  );
-  if (!res.ok) throw new Error("Access certs fetch failed: " + res.status);
+  if (googleKeyCache.keys && googleKeyCache.expires > now) return googleKeyCache.keys;
+  const res = await fetch("https://www.googleapis.com/oauth2/v3/certs");
+  if (!res.ok) throw new Error("Google certs fetch failed: " + res.status);
   const data = await res.json();
   const keys = Array.isArray(data.keys) ? data.keys : [];
-  certCache = { domain, keys, expires: now + 60 * 60 * 1000 };
+  let ttl = 60 * 60 * 1000;
+  const cc = res.headers.get("cache-control") || "";
+  const m = cc.match(/max-age=(\d+)/);
+  if (m) ttl = Math.min(Math.max(Number(m[1]) * 1000, 60000), 24 * 60 * 60 * 1000);
+  googleKeyCache = { keys, expires: now + ttl };
   return keys;
 }
 
-// Returns { email } on success, null on any failure (fail closed).
-async function verifyAccess(env, request) {
-  const domain = teamDomain(env);
-  if (!domain) return null;
+async function verifyRs256(token, jwk) {
+  const parts = token.split(".");
+  const key = await crypto.subtle.importKey(
+    "jwk",
+    { kty: "RSA", n: jwk.n, e: jwk.e, alg: "RS256", ext: true },
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    false,
+    ["verify"]
+  );
+  return crypto.subtle.verify(
+    { name: "RSASSA-PKCS1-v1_5" },
+    key,
+    b64urlToBytes(parts[2]),
+    new TextEncoder().encode(parts[0] + "." + parts[1])
+  );
+}
 
-  let token = request.headers.get("Cf-Access-Jwt-Assertion") || "";
-  if (!token) {
-    const cookie = request.headers.get("Cookie") || "";
-    const m = cookie.match(/(?:^|;\s*)CF_Authorization=([^;]+)/);
-    if (m) token = decodeURIComponent(m[1]);
-  }
-  if (!token) return null;
-
+// Returns { email } only for a valid Google ID token issued to this
+// site's client ID, with a verified email equal to ADMIN_EMAIL.
+async function verifyGoogleIdToken(env, token) {
+  const cfg = authConfig(env);
+  if (cfg.missing.length || !token || typeof token !== "string") return null;
   try {
     const parts = token.split(".");
     if (parts.length !== 3) return null;
     const header = JSON.parse(new TextDecoder().decode(b64urlToBytes(parts[0])));
     const payload = JSON.parse(new TextDecoder().decode(b64urlToBytes(parts[1])));
     if (header.alg !== "RS256" || !header.kid) return null;
-
-    const keys = await accessKeys(domain);
-    const jwk = keys.find((k) => k.kid === header.kid);
-    if (!jwk) return null;
-    const key = await crypto.subtle.importKey(
-      "jwk",
-      { kty: "RSA", n: jwk.n, e: jwk.e, alg: "RS256", ext: true },
-      { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
-      false,
-      ["verify"]
-    );
-    const ok = await crypto.subtle.verify(
-      { name: "RSASSA-PKCS1-v1_5" },
-      key,
-      b64urlToBytes(parts[2]),
-      new TextEncoder().encode(parts[0] + "." + parts[1])
-    );
-    if (!ok) return null;
+    const jwk = (await googleKeys()).find((k) => k.kid === header.kid);
+    if (!jwk || !(await verifyRs256(token, jwk))) return null;
 
     const nowSec = Math.floor(Date.now() / 1000);
+    if (payload.iss !== "https://accounts.google.com" &&
+        payload.iss !== "accounts.google.com") return null;
+    if (payload.aud !== cfg.clientId) return null;
     if (typeof payload.exp !== "number" || payload.exp < nowSec - 60) return null;
-    if (typeof payload.nbf === "number" && payload.nbf > nowSec + 60) return null;
-    if (payload.iss && payload.iss !== "https://" + domain + ".cloudflareaccess.com") {
-      return null;
-    }
-    const aud = String(env.ACCESS_AUD || "").trim();
-    if (aud) {
-      const auds = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
-      if (!auds.includes(aud)) return null;
-    }
-    if (!payload.email || typeof payload.email !== "string") return null;
-    return { email: payload.email };
+    if (typeof payload.iat === "number" && payload.iat > nowSec + 300) return null;
+    if (payload.email_verified !== true && payload.email_verified !== "true") return null;
+    const email = String(payload.email || "").trim().toLowerCase();
+    if (!email || email !== cfg.adminEmail) return null;
+    return { email };
   } catch (e) {
     return null;
   }
+}
+
+async function hmacKey(secret) {
+  return crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]
+  );
+}
+
+async function makeSessionCookie(env, email) {
+  const cfg = authConfig(env);
+  const payload = bytesToB64url(new TextEncoder().encode(JSON.stringify({
+    email, exp: Math.floor(Date.now() / 1000) + SESSION_MAX_AGE,
+  })));
+  const sig = await crypto.subtle.sign(
+    "HMAC", await hmacKey(cfg.secret), new TextEncoder().encode(payload)
+  );
+  const value = payload + "." + bytesToB64url(new Uint8Array(sig));
+  return SESSION_COOKIE + "=" + value +
+    "; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=" + SESSION_MAX_AGE;
+}
+
+// Returns { email } for a valid session cookie, else null (fail closed).
+async function verifySession(env, request) {
+  const cfg = authConfig(env);
+  if (cfg.missing.length) return null;
+  const cookie = request.headers.get("Cookie") || "";
+  const m = cookie.match(new RegExp("(?:^|;\\s*)" + SESSION_COOKIE + "=([^;]+)"));
+  if (!m) return null;
+  try {
+    const parts = decodeURIComponent(m[1]).split(".");
+    if (parts.length !== 2) return null;
+    const ok = await crypto.subtle.verify(
+      "HMAC", await hmacKey(cfg.secret),
+      b64urlToBytes(parts[1]), new TextEncoder().encode(parts[0])
+    );
+    if (!ok) return null;
+    const payload = JSON.parse(new TextDecoder().decode(b64urlToBytes(parts[0])));
+    if (typeof payload.exp !== "number" ||
+        payload.exp < Math.floor(Date.now() / 1000)) return null;
+    const email = String(payload.email || "").trim().toLowerCase();
+    if (!email || email !== cfg.adminEmail) return null;
+    return { email };
+  } catch (e) {
+    return null;
+  }
+}
+
+// CSRF guard for cookie-authenticated writes: a present Origin must be ours.
+function sameOrigin(request, url) {
+  const origin = request.headers.get("Origin");
+  if (!origin) return true;
+  try { return new URL(origin).origin === url.origin; } catch (e) { return false; }
+}
+
+function escHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  }[c]));
+}
+
+function loginPage(env) {
+  const cfg = authConfig(env);
+  const setup = cfg.missing.length
+    ? '<p class="err">ログイン設定が未完了です。Workerの変数 ' +
+      escHtml(cfg.missing.join(" / ")) +
+      ' を設定してください。</p>'
+    : '<div id="gbtn"></div><p class="err" id="err"></p>' +
+      '<script src="https://accounts.google.com/gsi/client" async></' + 'script>' +
+      '<script>' +
+      'window.onload=function(){' +
+      'google.accounts.id.initialize({client_id:' + JSON.stringify(cfg.clientId) + ',' +
+      'callback:function(r){' +
+      'fetch("/api/admin/login",{method:"POST",headers:{"content-type":"application/json"},' +
+      'body:JSON.stringify({credential:r.credential})})' +
+      '.then(function(res){return res.json().catch(function(){return{}}).then(function(d){' +
+      'if(res.ok){location.reload();}' +
+      'else{document.getElementById("err").textContent=d.error||"ログインできませんでした。";}});})' +
+      '.catch(function(){document.getElementById("err").textContent="通信エラーです。";});}});' +
+      'google.accounts.id.renderButton(document.getElementById("gbtn"),' +
+      '{theme:"filled_black",size:"large",text:"signin_with",locale:"ja"});};' +
+      '</' + 'script>';
+  const html =
+    '<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+    '<meta name="robots" content="noindex, nofollow">' +
+    '<title>AvalonyxiA 管理画面 ログイン</title><style>' +
+    'body{background:#0b0f0e;color:#e8f0ec;font-family:sans-serif;' +
+    'display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0}' +
+    '.box{text-align:center;padding:24px}h1{font-size:20px;font-weight:600}' +
+    '.mint{color:#7fe3c3}.err{color:#ff9d9d;font-size:14px;max-width:420px}' +
+    '#gbtn{display:flex;justify-content:center;margin-top:20px}' +
+    '</style></head><body><div class="box">' +
+    '<h1>AvalonyxiA <span class="mint">管理画面</span></h1>' + setup +
+    '</div></body></html>';
+  return new Response(html, {
+    status: 200,
+    headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
+  });
+}
+
+async function adminLogin(env, request, url) {
+  if (!sameOrigin(request, url)) return fail(403, "bad origin");
+  const cfg = authConfig(env);
+  if (cfg.missing.length) {
+    return fail(503, "ログイン設定が未完了です: " + cfg.missing.join(" / "));
+  }
+  const input = await request.json().catch(() => null);
+  const auth = await verifyGoogleIdToken(env, input && input.credential);
+  if (!auth) return fail(401, "このGoogleアカウントではログインできません。");
+  return json({ email: auth.email }, 200, {
+    "set-cookie": await makeSessionCookie(env, auth.email),
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -776,18 +897,38 @@ export default {
         return serveJacket(env, request, decodeURIComponent(path.slice("/api/jackets/".length)));
       }
 
+      if (path === "/api/admin/login") {
+        if (request.method !== "POST") return fail(405, "method not allowed");
+        return adminLogin(env, request, url);
+      }
+
+      if (path === "/api/admin/logout") {
+        if (request.method !== "POST") return fail(405, "method not allowed");
+        if (!sameOrigin(request, url)) return fail(403, "bad origin");
+        return json({ ok: true }, 200, {
+          "set-cookie": SESSION_COOKIE +
+            "=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0",
+        });
+      }
+
       if (path === "/admin" || path.startsWith("/admin/") ||
           path.startsWith("/api/admin/")) {
-        const auth = await verifyAccess(env, request);
+        const auth = await verifySession(env, request);
         if (!auth) {
-          return path.startsWith("/api/")
-            ? fail(401, "unauthorized: Cloudflare Access login required")
-            : new Response(
-                "Unauthorized. This page requires Cloudflare Access login.",
-                { status: 401, headers: { "content-type": "text/plain; charset=utf-8" } }
-              );
+          if (path.startsWith("/api/")) {
+            return fail(401, "unauthorized: Google login required");
+          }
+          if (path === "/admin" || path === "/admin/" || path === "/admin/index.html") {
+            return loginPage(env);
+          }
+          return new Response("not found", { status: 404 });
         }
-        if (path.startsWith("/api/admin/")) return adminApi(env, request, url, auth);
+        if (path.startsWith("/api/admin/")) {
+          if (request.method !== "GET" && !sameOrigin(request, url)) {
+            return fail(403, "bad origin");
+          }
+          return adminApi(env, request, url, auth);
+        }
         if (path === "/admin" || path === "/admin/" || path === "/admin/index.html") {
           return serveAdmin(env, request);
         }
