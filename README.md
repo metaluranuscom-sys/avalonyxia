@@ -16,5 +16,10 @@ original WordPress site at nyx.metaluranus.com.
 
 ## Deploy
 
-Static site; deploy the repository root to Cloudflare Pages
-(no build command, output directory = repository root).
+Cloudflare Pages, Git integration (push to `main` auto-deploys):
+
+- Build command: `python3 tools/build.py`
+- Build output directory: `dist`
+
+`tools/build.py` decodes the base64 jacket chunks into
+`dist/assets/cd_artwork/` and copies `index.html` to `dist/index.html`.
