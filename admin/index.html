@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>AvalonyxiA 管理画面</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Noto+Sans+JP:wght@400;500;700&family=Noto+Serif+JP:wght@500;600&display=swap" rel="stylesheet">
 <script>
   (function(){try{var t=localStorage.getItem("avalonyxia-admin-theme");
   if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();
@@ -106,6 +109,79 @@
     textarea#body { min-height: 240px; }
   }
 
+  /* ---------- public preview (mirrors public detail modal) ---------- */
+  .pv-backdrop {
+    position: fixed; inset: 0; background: rgba(20,26,23,.62); z-index: 60;
+    display: none; align-items: flex-end; justify-content: center;
+  }
+  .pv-backdrop.open { display: flex; }
+  @media (min-width: 720px) { .pv-backdrop { align-items: center; padding: 28px; } }
+  .pv-panel {
+    background: #fffdf8; color: #2c2925; border: 1px solid #c9b99d;
+    width: 100%; max-width: 640px; max-height: 92dvh; overflow: auto;
+    box-shadow: 0 18px 48px rgba(0,0,0,.35);
+    font-family: "Noto Sans JP", system-ui, sans-serif;
+    font-size: 14.5px; line-height: 1.65;
+  }
+  .pv-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    background: #000; color: #7fe7c4; border-bottom: 2px solid #2ee6a8;
+    padding: 4px 8px 4px 16px; position: sticky; top: 0; z-index: 2;
+    font-size: 13px; letter-spacing: .08em;
+  }
+  .pv-close { min-width: 44px; min-height: 44px; border: none; background: none;
+    color: #7fe7c4; font-size: 1rem; cursor: pointer; }
+  .pv-head { display: flex; gap: 20px; padding: 14px 26px 0; align-items: flex-start; }
+  .pv-jacket { width: 120px; height: 120px; flex: none; object-fit: cover;
+    border: 1px solid #e3d8c7; background: #fbf6ec; }
+  .pv-head-text { flex: 1; min-width: 0; min-height: 120px;
+    display: flex; flex-direction: column; justify-content: space-between; }
+  .pv-artist { margin: 0; line-height: 1.25; font-size: .64rem; letter-spacing: .22em;
+    color: #87611d; font-weight: 500; overflow-wrap: anywhere;
+    text-decoration: underline; text-decoration-color: rgba(166,124,46,.45);
+    text-underline-offset: 3px; }
+  .pv-album { font-family: "Noto Serif JP", serif; font-weight: 600;
+    font-size: 1.3rem; margin: 0; line-height: 1.35; overflow-wrap: anywhere; }
+  .pv-meta { margin: 0; color: #655d51; font-size: .86rem; line-height: 1.3;
+    overflow-wrap: anywhere; }
+  .pv-body { padding: 20px 26px 32px; }
+  .pv-rule { border: none; border-top: 1px solid #e3d8c7; margin: 0 0 18px; }
+  .pv-text { color: #403b34; font-size: .93rem; line-height: 1.85; overflow-wrap: anywhere; }
+  .pv-text p { margin: 0 0 12px; }
+  .pv-text p:last-child { margin-bottom: 0; }
+  .pv-text b, .pv-text strong { color: #2c2925; }
+  .pv-text em { font-style: normal; color: #7d2434; }
+  .pv-text a { color: #87611d; }
+  .pv-text .body-sep { border: none; border-top: 1px solid #e3d8c7; margin: 16px 0; }
+  .pv-text blockquote { margin: 0 0 12px; padding-left: 14px;
+    border-left: 2px solid #c9b99d; color: #655d51; }
+  .pv-score { margin: 18px 0 0; text-align: right; line-height: 1; }
+  .pv-score .score-label { font-family: "Cormorant Garamond", "Noto Serif JP", serif;
+    font-size: .95rem; font-weight: 500; letter-spacing: .08em; color: #7d7263;
+    vertical-align: baseline; margin-right: 2px; }
+  .pv-score .score-num { font-family: "Cormorant Garamond", "Noto Serif JP", serif;
+    font-size: 2.7rem; font-weight: 700; line-height: 1; letter-spacing: .01em;
+    color: #7d2434; vertical-align: baseline; }
+  .pv-listen { margin-top: 26px; padding-top: 18px; border-top: 1px solid #e3d8c7; }
+  .pv-listen h4 { margin: 0 0 10px; font-size: .7rem; letter-spacing: .26em;
+    color: #655d51; font-weight: 500; }
+  .pv-listen-links { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+  .pv-listen-links a {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 38px;
+    padding: 7px 13px; border: 1px solid #c9b99d; border-radius: 999px;
+    background: #fbf6ec; color: #2c2925; font-size: .8rem; font-weight: 500;
+    line-height: 1.3; text-decoration: none; white-space: nowrap; }
+  .pv-listen-links a:hover { border-color: #87611d; color: #87611d; }
+  .pv-listen-links .ext { font-size: .68rem; color: #7d7263; }
+  @media (max-width: 560px) {
+    .pv-head { padding: 12px 20px 0; gap: 14px; }
+    .pv-jacket { width: 92px; height: 92px; }
+    .pv-head-text { min-height: 92px; }
+    .pv-album { font-size: 1.08rem; }
+    .pv-meta { font-size: .8rem; }
+    .pv-body { padding: 18px 20px 28px; }
+  }
+
   /* light theme */
   html[data-theme="light"] body { background:#f5f2ea; color:#22302a; }
   html[data-theme="light"] a { color:#0a7a5c; }
@@ -136,6 +212,8 @@
   html[data-theme="light"] .actions { border-top-color:#d8d2c2; }
   html[data-theme="light"] .msg.ok { background:#d9f0e4; border-color:#0a9a72; }
   html[data-theme="light"] .msg.err { background:#fbe9ea; border-color:#d64550; }
+  html[data-theme="light"] .pv-bar { background:#fdfbf5; color:#0a7a5c; border-bottom-color:#0a9a72; }
+  html[data-theme="light"] .pv-close { color:#0a7a5c; }
   @media (max-width: 820px) {
     html[data-theme="light"] .list-pane { border-bottom-color:#d8d2c2; }
   }
@@ -245,12 +323,23 @@
 
       <div class="actions">
         <button class="btn primary" type="submit" id="saveBtn">保存する</button>
+        <button class="btn" type="button" id="previewBtn">プレビュー</button>
         <button class="btn" type="button" id="newBtn2">新規レビュー</button>
         <span class="spacer" style="flex:1"></span>
         <button class="btn danger" type="button" id="deleteBtn" hidden>このレビューを削除</button>
       </div>
     </form>
   </main>
+</div>
+
+<div class="pv-backdrop" id="previewBackdrop">
+  <div class="pv-panel" role="dialog" aria-modal="true" aria-label="公開プレビュー">
+    <div class="pv-bar">
+      <span>プレビュー（公開時の見え方）</span>
+      <button class="pv-close" type="button" id="previewClose" aria-label="プレビューを閉じる">✕</button>
+    </div>
+    <div id="previewContent"></div>
+  </div>
 </div>
 
 <script>
@@ -432,6 +521,78 @@
       status: $("status").value
     };
   }
+
+  /* ---------- public preview ----------
+     Mirrors the public detail modal (index.html openDetail/listenHTML)
+     using the current unsaved form values. Body HTML is inserted as-is,
+     exactly as the public page does. Apple Music is the search link
+     (the direct-link table lives only in the public page). */
+  var pvLastFocus = null;
+  function pvScoreText(v) {
+    if (v.artist === "ULI JON ROTH" &&
+        v.album === "Prologue to the Symphonic Legends") return "∞";
+    return v.score == null ? "—" : String(v.score);
+  }
+  function pvListenHTML(v) {
+    var q = encodeURIComponent(v.artist + " " + v.album);
+    var links = [
+      ["https://music.apple.com/jp/search?term=" + q, "Apple Musicで探す"],
+      ["https://open.spotify.com/search/" + q, "Spotifyで探す"],
+      ["https://www.youtube.com/results?search_query=" + q, "YouTube"],
+      ["https://www.amazon.co.jp/s?k=" + q, "Amazon"],
+      ["https://www.discogs.com/search/?q=" + q + "&type=release", "Discogs"]
+    ];
+    return '<div class="pv-listen"><h4>聴く・探す</h4><div class="pv-listen-links">' +
+      links.map(function (l) {
+        return '<a href="' + esc(l[0]) + '" target="_blank" rel="noopener noreferrer">' +
+          esc(l[1]) + '<span class="ext" aria-hidden="true">↗</span></a>';
+      }).join("") + "</div></div>";
+  }
+  function openPreview() {
+    var v = formValue();
+    var url = jacketUrl(v.artwork) ||
+      "data:image/svg+xml;utf8," + encodeURIComponent(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120">' +
+        '<rect width="120" height="120" fill="#222"/>' +
+        '<text x="60" y="72" font-size="44" text-anchor="middle" fill="#888">♪</text></svg>');
+    $("previewContent").innerHTML =
+        '<div class="pv-head">'
+      +   '<img class="pv-jacket" src="' + esc(url) + '" alt="' +
+            esc(v.artist + " / " + v.album + " ジャケット") +
+            '" width="120" height="120" decoding="async">'
+      +   '<div class="pv-head-text">'
+      +     '<p class="pv-artist">' + esc(v.artist || "—") + "</p>"
+      +     '<h3 class="pv-album">' + esc(v.album || "—") + "</h3>"
+      +     '<p class="pv-meta">' + (v.year == null ? "&nbsp;" : v.year) + "</p>"
+      +     '<p class="pv-meta">' + (esc(v.label) || "&nbsp;") + "</p>"
+      +   "</div>"
+      + "</div>"
+      + '<div class="pv-body"><hr class="pv-rule">'
+      + '<div class="pv-text">' + v.body + "</div>"
+      + '<p class="pv-score"><span class="score-label">Score：</span>' +
+          '<span class="score-num">' + pvScoreText(v) + "</span></p>"
+      + pvListenHTML(v) + "</div>";
+    pvLastFocus = document.activeElement;
+    $("previewBackdrop").classList.add("open");
+    document.body.style.overflow = "hidden";
+    document.querySelector(".pv-panel").scrollTop = 0;
+    $("previewClose").focus();
+  }
+  function closePreview() {
+    $("previewBackdrop").classList.remove("open");
+    document.body.style.overflow = "";
+    if (pvLastFocus && pvLastFocus.focus) pvLastFocus.focus();
+  }
+  $("previewBtn").addEventListener("click", openPreview);
+  $("previewClose").addEventListener("click", closePreview);
+  $("previewBackdrop").addEventListener("click", function (e) {
+    if (e.target === $("previewBackdrop")) closePreview();
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && $("previewBackdrop").classList.contains("open")) {
+      closePreview();
+    }
+  });
 
   /* ---------- events ---------- */
   $("reviewList").addEventListener("click", function (e) {
