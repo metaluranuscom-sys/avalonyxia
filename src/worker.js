@@ -1039,7 +1039,7 @@ function avalonyxiaInject() {
   window.addEventListener("popstate", syncFromPath);
   syncFromPath();
 
-  fetch("/api/public/reviews", { headers: { accept: "application/json" } })
+  fetch("/api/public/reviews", { headers: { accept: "application/json" }, cache: "no-store" })
     .then(function (res) { if (!res.ok) throw new Error(res.status); return res.json(); })
     .then(function (data) {
       if (!Array.isArray(data) || data.length === 0) return;
@@ -1063,7 +1063,7 @@ function avalonyxiaInject() {
     .catch(function () { /* keep the inline static data */ });
 }
 
-const INJECT_SCRIPT = "<script>(" + avalonyxiaInject.toString() + ")();</" + "script>";
+const INJECT_SCRIPT = "<script>var __name=function(f){return f;};(" + avalonyxiaInject.toString() + ")();</" + "script>";
 
 async function serveIndex(env, request) {
   const assetUrl = new URL("/", request.url);
