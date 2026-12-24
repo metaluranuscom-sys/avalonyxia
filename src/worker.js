@@ -9,6 +9,8 @@
 //   POST /api/admin/login         Google ID token -> session cookie
 //   POST /api/admin/logout        clear session cookie
 //   /api/admin/*                  admin CRUD + jacket upload (session auth)
+//   POST /api/agent/drafts        draft-only create (Bearer AGENT_SECRET;
+//                                 401 when unset/wrong, status forced draft)
 //   everything else               static assets (env.ASSETS)
 //
 // Auth: Google Identity Services ID token, verified RS256 against
@@ -607,21 +609,23 @@ function looksLikeImage(bytes, contentType) {
   }
 }
 
-async function adminUploadJacket(env, request) {
-  await ensureDb(env, request);
-  const input = await request.json().catch(() => null);
-  if (!input) return fail(400, "JSON body required");
+// Validate + decode a jacket payload { filename, contentType, dataBase64 }.
+// Returns { name, contentType, bytes } or { status, error }.
+function decodeJacket(input) {
+  if (!input || typeof input !== "object") {
+    return { status: 400, error: "jacket object required" };
+  }
   const contentType = String(input.contentType || "").toLowerCase();
   const ext = IMAGE_TYPES[contentType];
-  if (!ext) return fail(400, "contentType must be jpeg/png/webp/gif/avif");
+  if (!ext) return { status: 400, error: "contentType must be jpeg/png/webp/gif/avif" };
 
   let b64 = String(input.dataBase64 || "");
   const comma = b64.indexOf(",");
   if (b64.startsWith("data:") && comma !== -1) b64 = b64.slice(comma + 1);
   b64 = b64.replace(/\s/g, "");
-  if (!b64) return fail(400, "dataBase64 is required");
+  if (!b64) return { status: 400, error: "dataBase64 is required" };
   if (b64.length > Math.ceil(MAX_JACKET_BYTES / 3) * 4 + 4) {
-    return fail(413, "jacket image must be <= 2MB");
+    return { status: 413, error: "jacket image must be <= 2MB" };
   }
   let bytes;
   try {
@@ -629,11 +633,13 @@ async function adminUploadJacket(env, request) {
     bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   } catch (e) {
-    return fail(400, "dataBase64 is not valid base64");
+    return { status: 400, error: "dataBase64 is not valid base64" };
   }
-  if (bytes.length > MAX_JACKET_BYTES) return fail(413, "jacket image must be <= 2MB");
+  if (bytes.length > MAX_JACKET_BYTES) {
+    return { status: 413, error: "jacket image must be <= 2MB" };
+  }
   if (!looksLikeImage(bytes, contentType)) {
-    return fail(400, "file content does not match contentType");
+    return { status: 400, error: "file content does not match contentType" };
   }
 
   const base = String(input.filename || "jacket")
@@ -645,17 +651,99 @@ async function adminUploadJacket(env, request) {
   const name =
     base + "-" + Date.now().toString(36) +
     Math.random().toString(36).slice(2, 8) + "." + ext;
+  return { name, contentType, bytes };
+}
 
+async function insertJacket(env, jacket) {
   await env.DB.prepare(
     "INSERT INTO jackets (name, content_type, data, created_at) VALUES (?, ?, ?, ?)"
-  ).bind(name, contentType, bytes.buffer, new Date().toISOString()).run();
+  ).bind(jacket.name, jacket.contentType, jacket.bytes.buffer,
+         new Date().toISOString()).run();
+}
 
+async function adminUploadJacket(env, request) {
+  await ensureDb(env, request);
+  const input = await request.json().catch(() => null);
+  if (!input) return fail(400, "JSON body required");
+  const jacket = decodeJacket(input);
+  if (jacket.error) return fail(jacket.status, jacket.error);
+  await insertJacket(env, jacket);
   return json({
-    name,
-    artwork: "upload:" + name,
-    url: "/api/jackets/" + name,
-    size: bytes.length,
+    name: jacket.name,
+    artwork: "upload:" + jacket.name,
+    url: "/api/jackets/" + jacket.name,
+    size: jacket.bytes.length,
   }, 201);
+}
+
+/* ------------------------------------------------------------------ */
+/* agent API: draft-only create for Muse (Bearer AGENT_SECRET)         */
+/*                                                                     */
+/* Deliberately minimal: create a draft (optionally with a jacket)     */
+/* and nothing else. No publish, edit, delete, or read endpoints, so   */
+/* a leaked secret can only spam drafts. Fail-closed: 401 when         */
+/* AGENT_SECRET is unset/short or the Bearer token does not match.     */
+/* ------------------------------------------------------------------ */
+
+function agentAuthorized(env, request) {
+  const secret = String(env.AGENT_SECRET || "");
+  if (secret.length < 16) return false;
+  const header = request.headers.get("authorization") || "";
+  const m = header.match(/^Bearer\s+(.+)$/i);
+  if (!m) return false;
+  const given = m[1].trim();
+  // Constant-time-ish compare (lengths first, then XOR accumulate).
+  if (given.length !== secret.length) return false;
+  let diff = 0;
+  for (let i = 0; i < secret.length; i++) {
+    diff |= given.charCodeAt(i) ^ secret.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+async function agentCreateDraft(env, request) {
+  if (!agentAuthorized(env, request)) return fail(401, "unauthorized");
+  if (request.method !== "POST") return fail(405, "method not allowed");
+  const input = await request.json().catch(() => null);
+  if (!input) return fail(400, "JSON body required");
+
+  // Status is always draft, whatever the caller sends.
+  const { value, error } = normalizeReview({ ...input, status: "draft" });
+  if (error) return fail(400, error);
+
+  let jacket = null;
+  if (input.jacket != null) {
+    jacket = decodeJacket(input.jacket);
+    if (jacket.error) return fail(jacket.status, jacket.error);
+    value.artwork = "upload:" + jacket.name;
+  }
+
+  await ensureDb(env, request);
+  if (jacket) await insertJacket(env, jacket);
+
+  const now = new Date().toISOString();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const row = await env.DB.prepare(
+      "SELECT COALESCE(MAX(id), 0) + 1 AS id, COALESCE(MAX(idx), -1) + 1 AS idx FROM reviews"
+    ).first();
+    try {
+      await env.DB.prepare(
+        `INSERT INTO reviews
+           (id, idx, artist, album, year, label, score, initial, artwork, body, status, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?)`
+      ).bind(row.id, row.idx, value.artist, value.album, value.year, value.label,
+             value.score, value.initial, value.artwork, value.body, now).run();
+      return json({
+        id: row.id,
+        slug: slugify(value.artist + " " + value.album) + "-" + row.id,
+        status: "draft",
+        artwork: value.artwork,
+      }, 201);
+    } catch (e) {
+      if (!/UNIQUE|PRIMARY KEY/i.test(String(e && e.message))) throw e;
+    }
+  }
+  return fail(409, "could not allocate a new id");
 }
 
 async function adminApi(env, request, url, auth) {
@@ -1029,6 +1117,11 @@ export default {
         if (request.method !== "GET") return fail(405, "method not allowed");
         return serveJacket(env, request, decodeURIComponent(path.slice("/api/jackets/".length)));
       }
+
+      if (path === "/api/agent/drafts") {
+        return agentCreateDraft(env, request);
+      }
+      if (path.startsWith("/api/agent/")) return fail(404, "not found");
 
       if (path === "/api/admin/login") {
         if (request.method !== "POST") return fail(405, "method not allowed");
