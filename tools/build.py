@@ -105,15 +105,12 @@ def main():
     shutil.copyfile(index, DIST / "index.html")
     print("index.html -> dist/index.html")
 
+    for name in ["favicon.ico","favicon-16.png","favicon-32.png","apple-touch-icon.png"]:
+        src = ROOT / name
+        if src.is_file():
+            shutil.copyfile(src, DIST / name)
+            print(name + " -> dist/" + name)
     build_jackets()
-    mural_src = ROOT / "assets" / "hero-paradise-lost-mural.b64.json"
-    if mural_src.is_file():
-        obj = json.loads(mural_src.read_text(encoding="utf-8"))
-        for name, data in obj.items():
-            out = DIST / "assets" / Path(name).name
-            out.parent.mkdir(parents=True, exist_ok=True)
-            out.write_bytes(decode_b64(data))
-            print(f"mural -> dist/assets/{out.name}")
     build_seed()
 
     admin = ROOT / "admin" / "index.html"
