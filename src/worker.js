@@ -746,6 +746,36 @@ async function agentCreateDraft(env, request) {
   return fail(409, "could not allocate a new id");
 }
 
+async function agentUpdateDraft(env, request, id) {
+  if (!agentAuthorized(env, request)) return fail(401, "unauthorized");
+  if (request.method !== "PUT") return fail(405, "method not allowed");
+  const input = await request.json().catch(() => null);
+  if (!input) return fail(400, "JSON body required");
+  const sets = [];
+  const binds = [];
+  if (input.body != null) {
+    if (typeof input.body !== "string" || input.body.length > 100000) {
+      return fail(400, "body must be a string up to 100000 chars");
+    }
+    sets.push("body = ?");
+    binds.push(input.body);
+  }
+  if (input.score != null) {
+    const s = Number(input.score);
+    if (!Number.isInteger(s) || s < 0 || s > 100) return fail(400, "score must be 0-100");
+    sets.push("score = ?");
+    binds.push(s);
+  }
+  if (!sets.length) return fail(400, "nothing to update");
+  await ensureDb(env, request);
+  // Drafts only: a published review can never be touched through here.
+  const res = await env.DB.prepare(
+    `UPDATE reviews SET ${sets.join(", ")}, updated_at = ? WHERE id = ? AND status = 'draft'`
+  ).bind(...binds, new Date().toISOString(), id).run();
+  if (!res.meta || res.meta.changes !== 1) return fail(404, "draft not found");
+  return json({ id, status: "draft", updated: true });
+}
+
 async function adminApi(env, request, url, auth) {
   const path = url.pathname;
   const method = request.method;
@@ -1120,6 +1150,10 @@ export default {
 
       if (path === "/api/agent/drafts") {
         return agentCreateDraft(env, request);
+      }
+      const agentDraft = path.match(/^\/api\/agent\/drafts\/(\d+)$/);
+      if (agentDraft) {
+        return agentUpdateDraft(env, request, Number(agentDraft[1]));
       }
       if (path.startsWith("/api/agent/")) return fail(404, "not found");
 
