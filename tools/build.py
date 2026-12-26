@@ -110,6 +110,11 @@ def main():
         if src.is_file():
             shutil.copyfile(src, DIST / name)
             print(name + " -> dist/" + name)
+    mural = ROOT / "assets" / "hero-paradise-lost-mural.webp"
+    if mural.is_file():
+        (DIST / "assets").mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(mural, DIST / "assets" / mural.name)
+        print("hero mural -> dist/assets/" + mural.name)
     build_jackets()
     build_seed()
 
