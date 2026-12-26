@@ -484,6 +484,9 @@ footer a{display:inline-flex;align-items:center;min-height:32px}
       <span class="d-title">統計</span>
     </button>
     <!-- 沿革は一旦非表示 (2026-12-26) -->
+    <button class="drawer-item" type="button" data-view="info">
+      <span class="d-title">インフォ</span>
+    </button>
   </nav>
 </aside>
 
@@ -616,6 +619,15 @@ footer a{display:inline-flex;align-items:center;min-height:32px}
     </ol>
   </section>
 
+  <section id="info" class="view" hidden>
+    <div class="sec-head">
+      <h2>インフォ</h2>
+      <span class="en">Info</span>
+    </div>
+    <p class="sec-lead">AvalonyxiA はハードロック／ヘヴィメタルのディスクレビューサイトです。</p>
+    <p>当サイトはAmazonアソシエイト・プログラムの参加者です。Amazon.co.jpを宣伝しリンクすることによってサイトが紹介料を獲得できる手段を提供することを目的に設定されたアフィリエイトプログラムです。</p>
+  </section>
+
 </main>
 
 <footer>
@@ -623,7 +635,6 @@ footer a{display:inline-flex;align-items:center;min-height:32px}
     <p class="logo-sm">AvalonyxiA</p>
     <p>Slave to the Rapture of Heavy Metal</p>
     <p>© metaluranus.com</p>
-    <p class="affiliate-note">当サイトはAmazonアソシエイト・プログラムの参加者です。</p>
   </div>
 </footer>
 
@@ -1049,7 +1060,7 @@ document.getElementById("artistBack").addEventListener("click",function(){
 
 /* ---------- hamburger menu + view switching ---------- */
 var VIEWS={top:["topHero","latest"],alpha:["listView"],score:["listView"],posted:["listView"],release:["listView"],
-           artist:["artistView"],best:["best"],stats:["archive"],history:["history"]};
+           artist:["artistView"],best:["best"],stats:["archive"],history:["history"],info:["info"]};
 var LIST_META={
   alpha:{title:"アルファベット順",en:"A – Z",
     lead:"頭文字を選ぶと、その文字のアーティストをリリース年順に表示します（TにはTHEで始まるバンドも含みます）。"},
