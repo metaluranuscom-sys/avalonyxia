@@ -113,6 +113,7 @@ async function initDb(env, request) {
     ),
   ]);
 
+  try { await env.DB.prepare("ALTER TABLE reviews ADD COLUMN slug TEXT NOT NULL DEFAULT ''").run(); } catch (e) {}
   const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM reviews").first();
   if (row && row.n > 0) return;
 
@@ -396,7 +397,7 @@ function publicShape(r) {
     artwork: r.artwork,
     body: r.body,
     postId: r.id,
-    slug: SLUGS[r.id] || slugify(r.artist + " " + r.album) + "-" + r.id,
+    slug: r.slug || SLUGS[r.id] || slugify(r.artist + " " + r.album) + "-" + r.id,
   };
 }
 
@@ -413,6 +414,7 @@ function adminShape(r, withBody) {
     initial: r.initial,
     artwork: r.artwork,
     status: r.status,
+    slug: r.slug || SLUGS[r.id] || slugify(r.artist + " " + r.album) + "-" + r.id,
     updated_at: r.updated_at,
   };
   if (withBody) out.body = r.body;
@@ -465,10 +467,14 @@ function normalizeReview(input) {
   }
 
   const label = String(input.label || "").trim().slice(0, 200);
+  let slug = String(input.slug || "").trim().toLowerCase();
+  if (slug && !/^[a-z0-9][a-z0-9_-]{0,119}$/.test(slug)) {
+    return { error: "slug must be lowercase letters, digits, - or _" };
+  }
   const body = String(input.body || "");
   if (body.length > 200000) return { error: "body too long" };
 
-  return { value: { artist, album, year, label, score, initial, artwork, body, status } };
+  return { value: { artist, album, year, label, score, initial, artwork, body, status, slug } };
 }
 
 /* ------------------------------------------------------------------ */
@@ -478,7 +484,7 @@ function normalizeReview(input) {
 async function publicReviews(env, request) {
   await ensureDb(env, request);
   const { results } = await env.DB.prepare(
-    `SELECT id, idx, artist, album, year, label, score, initial, artwork, body
+    `SELECT id, idx, artist, album, year, label, score, initial, artwork, body, slug
        FROM reviews WHERE status = 'publish' ORDER BY idx ASC`
   ).all();
   return json(results.map(publicShape), 200, {
@@ -526,7 +532,7 @@ async function adminList(env, request, url) {
     binds.push(like, like, like);
   }
   const sql =
-    `SELECT id, idx, artist, album, year, label, score, initial, artwork, status, updated_at
+    `SELECT id, idx, artist, album, year, label, score, initial, artwork, status, slug, updated_at
        FROM reviews` +
     (where.length ? " WHERE " + where.join(" AND ") : "") +
     " ORDER BY idx ASC LIMIT 2000";
@@ -541,10 +547,24 @@ async function adminGet(env, request, id) {
   return json({ review: adminShape(row, true) });
 }
 
+
+async function slugTaken(env, slug, exceptId) {
+  if (!slug) return false;
+  for (const [id, v] of Object.entries(SLUGS)) {
+    if (v === slug && Number(id) !== exceptId) {
+      const row = await env.DB.prepare("SELECT slug FROM reviews WHERE id = ?").bind(Number(id)).first();
+      if (!row || !row.slug) return true;
+    }
+  }
+  const row = await env.DB.prepare("SELECT id FROM reviews WHERE slug = ? AND id != ?").bind(slug, exceptId || -1).first();
+  return !!row;
+}
+
 async function adminCreate(env, request) {
   await ensureDb(env, request);
   const { value, error } = normalizeReview(await request.json().catch(() => null));
   if (error) return fail(400, error);
+  if (await slugTaken(env, value.slug, null)) return fail(400, "slug already in use");
   const now = new Date().toISOString();
   for (let attempt = 0; attempt < 3; attempt++) {
     const row = await env.DB.prepare(
@@ -553,10 +573,10 @@ async function adminCreate(env, request) {
     try {
       await env.DB.prepare(
         `INSERT INTO reviews
-           (id, idx, artist, album, year, label, score, initial, artwork, body, status, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+           (id, idx, artist, album, year, label, score, initial, artwork, body, status, slug, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ).bind(row.id, row.idx, value.artist, value.album, value.year, value.label,
-             value.score, value.initial, value.artwork, value.body, value.status, now).run();
+             value.score, value.initial, value.artwork, value.body, value.status, value.slug, now).run();
       return adminGet(env, request, row.id);
     } catch (e) {
       if (!/UNIQUE|PRIMARY KEY/i.test(String(e && e.message))) throw e;
@@ -571,12 +591,13 @@ async function adminUpdate(env, request, id) {
   if (!existing) return fail(404, "review not found");
   const { value, error } = normalizeReview(await request.json().catch(() => null));
   if (error) return fail(400, error);
+  if (await slugTaken(env, value.slug, id)) return fail(400, "slug already in use");
   await env.DB.prepare(
     `UPDATE reviews SET artist = ?, album = ?, year = ?, label = ?, score = ?,
-       initial = ?, artwork = ?, body = ?, status = ?, updated_at = ?
+       initial = ?, artwork = ?, body = ?, status = ?, slug = ?, updated_at = ?
      WHERE id = ?`
   ).bind(value.artist, value.album, value.year, value.label, value.score,
-         value.initial, value.artwork, value.body, value.status,
+         value.initial, value.artwork, value.body, value.status, value.slug,
          new Date().toISOString(), id).run();
   return adminGet(env, request, id);
 }

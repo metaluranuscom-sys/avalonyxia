@@ -153,7 +153,6 @@
   .pv-text em { font-style: normal; color: #7d2434; }
   .pv-text a { color: #87611d; }
   .pv-text .body-sep { border: none; border-top: 1px solid #e3d8c7; margin: 16px 0; }
-  .pv-text hr { border: none; border-top: 1px solid #e3d8c7; margin: 16px 0; }
   .pv-text blockquote { margin: 0 0 12px; padding-left: 14px;
     border-left: 2px solid #c9b99d; color: #655d51; }
   .pv-score { margin: 18px 0 0; text-align: right; line-height: 1; }
@@ -292,6 +291,10 @@
         </div>
       </div>
 
+      <div class="field">
+        <label for="slug">パーマリンク（/r/ の後ろ）</label>
+        <input type="text" id="slug" autocomplete="off" placeholder="空欄で自動">
+      </div>
       <div class="field">
         <label for="artwork">ジャケット（ファイル名）</label>
         <img class="jacket-preview" id="jacketPreview" alt="ジャケットプレビュー">
@@ -487,6 +490,7 @@
     $("label").value = r ? r.label : "";
     $("score").value = r && r.score != null ? r.score : "";
     $("initial").value = r ? r.initial : "";
+    $("slug").value = r && r.slug ? r.slug : "";
     lastAutoInitial = autoInitial($("artist").value);
     $("status").value = r ? r.status : "draft";
     $("artwork").value = r ? r.artwork : "";
@@ -517,6 +521,7 @@
       label: $("label").value.trim(),
       score: $("score").value === "" ? null : Number($("score").value),
       initial: $("initial").value.trim(),
+      slug: $("slug").value.trim(),
       artwork: $("artwork").value.trim(),
       body: editorToBody($("body").value),
       status: $("status").value
