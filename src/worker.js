@@ -1052,11 +1052,13 @@ function avalonyxiaInject() {
     document.title = baseTitle;
     origCloseDetail();
   };
+  var liveLoaded = false;
   function syncFromPath(){
     var slug = pathSlug();
     if (slug) {
       var r = findBySlug(slug);
       if (r) { if (!currentDetail || slugOf(currentDetail) !== slug || !backdrop.classList.contains("open")) openDetail(r, true); return; }
+      if (!liveLoaded) return;
       try { history.replaceState(null, "", "/"); } catch(e){}
       currentDetail = null; document.title = baseTitle; origCloseDetail();
       return;
@@ -1093,7 +1095,7 @@ function avalonyxiaInject() {
   fetch("/api/public/reviews", { headers: { accept: "application/json" }, cache: "no-store" })
     .then(function (res) { if (!res.ok) throw new Error(res.status); return res.json(); })
     .then(function (data) {
-      if (!Array.isArray(data) || data.length === 0) return;
+      if (!Array.isArray(data) || data.length === 0) { liveLoaded = true; syncFromPath(); return; }
       var next = [];
       data.forEach(function (r, i) {
         var idx = (typeof r.idx === "number" && r.idx >= 0) ? r.idx : i;
@@ -1109,9 +1111,10 @@ function avalonyxiaInject() {
       render();
       renderBest();
       if (currentArtist) renderArtist(currentArtist);
-      if (pathSlug()) { var live = findBySlug(pathSlug()); if (live) openDetail(live, true); }
+      liveLoaded = true;
+      syncFromPath();
     })
-    .catch(function () { /* keep the inline static data */ });
+    .catch(function () { liveLoaded = true; syncFromPath(); });
 }
 
 const INJECT_SCRIPT = "<script>var __name=function(f){return f;};(" + avalonyxiaInject.toString() + ")();</" + "script>";
