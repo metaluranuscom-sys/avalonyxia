@@ -14,7 +14,7 @@
 </script>
 <style>
   * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; }
+  html, body { margin: 0; padding: 0; overflow-x: clip; }
   body {
     background: #101312; color: #e8efec;
     font-family: -apple-system, "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
@@ -55,6 +55,7 @@
   select, textarea {
     background: #171d1a; color: #e8efec; border: 1px solid #33463d;
     border-radius: 6px; padding: 8px 10px; width: 100%;
+    font-size: 16px; /* iOS: 16px未満だとフォーカス時に自動ズームして横揺れする */
   }
   input:focus, select:focus, textarea:focus {
     outline: 2px solid #2ee6a8; outline-offset: 0; border-color: #2ee6a8;
@@ -87,7 +88,7 @@
   .tagbar .btn { padding:5px 10px; font-size:13px; }
   textarea#body {
     min-height: 340px; font-family: ui-monospace, Menlo, Consolas, monospace;
-    font-size: 13.5px; line-height: 1.6;
+    font-size: 16px; line-height: 1.6;
   }
   .jacket-preview { width: 120px; height: 120px; object-fit: cover;
     background: #222; border: 1px solid #33463d; display: block; margin-bottom: 8px; }
