@@ -533,15 +533,15 @@ footer a{display:inline-flex;align-items:center;min-height:32px}
           <select id="yearSelect"></select>
         </label>
       </div>
-      <div class="year-select-row" id="scoreSelectRow" hidden>
-        <label class="field">点数を選ぶ
-          <select id="scoreSelect"></select>
-        </label>
-      </div>
       <div class="order-select-row" id="orderSelectRow" hidden>
-        <label class="field">並び順を選ぶ
-          <select id="orderSelect"></select>
-        </label>
+        <div style="display:flex;gap:12px;flex-wrap:wrap">
+          <label class="field" style="flex:1;min-width:130px">並び順を選ぶ
+            <select id="orderSelect"></select>
+          </label>
+          <label class="field" id="scoreSelectRow" hidden style="flex:1;min-width:130px">点数別
+            <select id="scoreSelect"></select>
+          </label>
+        </div>
       </div>
       <div class="search-row">
         <label class="field">キーワードで検索（全979件）
