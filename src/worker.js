@@ -1105,6 +1105,7 @@ function avalonyxiaInject() {
       REVIEWS = next;
       rebuildAlpha();
       rebuildYears();
+      if (typeof buildScoreOptions === "function") buildScoreOptions();
       rebuildStats();
       updateCountsText(data.length);
       renderLatest();

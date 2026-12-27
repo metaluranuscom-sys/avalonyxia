@@ -533,6 +533,11 @@ footer a{display:inline-flex;align-items:center;min-height:32px}
           <select id="yearSelect"></select>
         </label>
       </div>
+      <div class="year-select-row" id="scoreSelectRow" hidden>
+        <label class="field">点数を選ぶ
+          <select id="scoreSelect"></select>
+        </label>
+      </div>
       <div class="order-select-row" id="orderSelectRow" hidden>
         <label class="field">並び順を選ぶ
           <select id="orderSelect"></select>
@@ -695,7 +700,7 @@ function jacketSrc(r){return "assets/cd_artwork/" + r.artwork;}
 function jacketAlt(r){return r.artist + " / " + r.album + " ジャケット";}
 
 /* ---------- full list views (alpha / score / posted / release): search, staged display ---------- */
-var state = {q:"", mode:"posted", shown:PAGE_SIZE, initial:"A", year:"", scoreDir:"desc", postedDir:"desc"}; /* year: "" = all years (release view); scoreDir desc=高い順 / postedDir desc=新しい順 */
+var state = {q:"", mode:"posted", shown:PAGE_SIZE, initial:"A", year:"", score:"", scoreDir:"desc", postedDir:"desc"}; /* year: "" = all years (release view); scoreDir desc=高い順 / postedDir desc=新しい順 */
 var grid=document.getElementById("grid");
 var empty=document.getElementById("empty");
 var resultCount=document.getElementById("resultCount");
@@ -757,6 +762,25 @@ yearSelect.addEventListener("change",function(e){
   state.shown=PAGE_SIZE;
   render();
 });
+/* ---------- score pulldown: only scores that have reviews, with counts ---------- */
+var scoreSelectRow=document.getElementById("scoreSelectRow");
+var scoreSelect=document.getElementById("scoreSelect");
+function buildScoreOptions(){
+  var counts={};
+  REVIEWS.forEach(function(r){ counts[r.score]=(counts[r.score]||0)+1; });
+  var scores=Object.keys(counts).map(Number).sort(function(a,b){return b-a;});
+  scoreSelect.innerHTML='<option value="">すべての点数（'+REVIEWS.length+'件）</option>'
+    + scores.map(function(sc){
+        return '<option value="'+sc+'">'+sc+'点（'+counts[sc]+'件）</option>';
+      }).join("");
+  scoreSelect.value=state.score===""?"":String(state.score);
+}
+buildScoreOptions();
+scoreSelect.addEventListener("change",function(e){
+  state.score=e.target.value===""?"":Number(e.target.value);
+  state.shown=PAGE_SIZE;
+  render();
+});
 /* ---------- order-direction pulldown (score / posted views only) ---------- */
 var orderSelectRow=document.getElementById("orderSelectRow");
 var orderSelect=document.getElementById("orderSelect");
@@ -787,6 +811,7 @@ function filtered(){
   var q=state.q.trim().toLowerCase();
   var list=REVIEWS.filter(function(r){
     if(state.mode==="release" && state.year && r.year!==state.year) return false;
+    if(state.mode==="score" && state.score!=="" && r.score!==state.score) return false;
     if(q) return (r.artist+" "+r.album+" "+r.label+" "+r.year).toLowerCase().indexOf(q)!==-1;
     if(state.mode==="alpha") return r.initial===state.initial;
     return true;
@@ -826,6 +851,8 @@ function render(){
   alphaSelector.hidden=(state.mode!=="alpha");
   yearSelectRow.hidden=(state.mode!=="release");
   yearSelect.value=state.year?String(state.year):"";
+  scoreSelectRow.hidden=(state.mode!=="score");
+  scoreSelect.value=state.score===""?"":String(state.score);
   syncOrderSelect();
   Array.prototype.forEach.call(alphaSelector.querySelectorAll(".alpha-chip"),function(chip){
     chip.setAttribute("aria-pressed",
