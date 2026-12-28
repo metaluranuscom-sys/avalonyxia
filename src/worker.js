@@ -126,6 +126,15 @@ async function initDb(env, request) {
     }
     await env.DB.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('release_dates_v1', 'done')").run();
   }
+  // v2: original release dates where the old post date was the bought
+  // edition's (JP/US) release date instead.
+  const bf2 = await env.DB.prepare("SELECT value FROM meta WHERE key = 'release_dates_v2'").first();
+  if (!bf2) {
+    const fix = { "843": "1999-11-22", "851": "2001-01-29", "542": "2006-11-22", "648": "2005-10-03", "645": "2008-06-11" };
+    const stmt = env.DB.prepare("UPDATE reviews SET release_date = ? WHERE id = ?");
+    await env.DB.batch(Object.entries(fix).map(([id, date]) => stmt.bind(date, Number(id))));
+    await env.DB.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('release_dates_v2', 'done')").run();
+  }
   const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM reviews").first();
   if (row && row.n > 0) return;
 
