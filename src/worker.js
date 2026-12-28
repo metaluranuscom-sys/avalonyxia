@@ -1095,7 +1095,7 @@ function avalonyxiaInject() {
   fetch("/api/public/reviews", { headers: { accept: "application/json" }, cache: "no-store" })
     .then(function (res) { if (!res.ok) throw new Error(res.status); return res.json(); })
     .then(function (data) {
-      if (!Array.isArray(data) || data.length === 0) { liveLoaded = true; syncFromPath(); return; }
+      if (!Array.isArray(data) || data.length === 0) { liveLoaded = true; document.body.classList.add('live'); syncFromPath(); return; }
       var next = [];
       data.forEach(function (r, i) {
         var idx = (typeof r.idx === "number" && r.idx >= 0) ? r.idx : i;
@@ -1112,10 +1112,10 @@ function avalonyxiaInject() {
       render();
       renderBest();
       if (currentArtist) renderArtist(currentArtist);
-      liveLoaded = true;
+      liveLoaded = true; document.body.classList.add('live');
       syncFromPath();
     })
-    .catch(function () { liveLoaded = true; syncFromPath(); });
+    .catch(function () { liveLoaded = true; document.body.classList.add('live'); syncFromPath(); });
 }
 
 const INJECT_SCRIPT = "<script>var __name=function(f){return f;};(" + avalonyxiaInject.toString() + ")();</" + "script>";
@@ -1126,7 +1126,7 @@ async function serveIndex(env, request) {
   const type = res.headers.get("content-type") || "";
   if (!res.ok || !type.includes("text/html")) return res;
   let html = await res.text();
-  if (html.includes("<head>")) html = html.replace("<head>", '<head><base href="/">');
+  if (html.includes("<head>")) html = html.replace("<head>", '<head><base href="/"><style>body:not(.live) #latestGrid,body:not(.live) .result-count{visibility:hidden}</style><script>setTimeout(function(){document.body&&document.body.classList.add("live")},2500)</' + 'script>');
   if (html.includes("</body>")) {
     html = html.replace("</body>", INJECT_SCRIPT + "\n</body>");
   } else {
@@ -1150,6 +1150,22 @@ async function serveAdmin(env, request) {
 
 /* ------------------------------------------------------------------ */
 
+async function serveSitemap(env, request) {
+  await ensureDb(env, request);
+  const { results } = await env.DB.prepare(
+    "SELECT id, artist, album, slug FROM reviews WHERE status = 'publish' ORDER BY idx ASC"
+  ).all();
+  const origin = new URL(request.url).origin;
+  const esc = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const urls = [origin + "/"].concat(results.map((r) =>
+    origin + "/r/" + (r.slug || SLUGS[r.id] || slugify(r.artist + " " + r.album) + "-" + r.id)));
+  const xml = '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+    urls.map((u) => "  <url><loc>" + esc(u) + "</loc></url>").join("\n") +
+    "\n</urlset>\n";
+  return new Response(xml, { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=3600" } });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -1161,6 +1177,16 @@ export default {
           return fail(405, "method not allowed");
         }
         return serveIndex(env, request);
+      }
+
+      if (path === "/sitemap.xml") {
+        if (request.method !== "GET" && request.method !== "HEAD") return fail(405, "method not allowed");
+        return serveSitemap(env, request);
+      }
+      if (path === "/robots.txt") {
+        const origin = url.origin;
+        return new Response("User-agent: *\nAllow: /\nDisallow: /admin/\nSitemap: " + origin + "/sitemap.xml\n",
+          { headers: { "content-type": "text/plain; charset=utf-8" } });
       }
 
       if (path === "/api/public/reviews") {
