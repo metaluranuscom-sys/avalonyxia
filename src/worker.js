@@ -455,7 +455,7 @@ function normalizeReview(input) {
   }
 
   let date = String(input.date || input.release_date || "").trim();
-  if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "date must be YYYY-MM-DD" };
+  if (date && !/^\d{4}-\d{2}(-\d{2})?$/.test(date)) return { error: "date must be YYYY-MM or YYYY-MM-DD" };
   if (date && year == null) year = Number(date.slice(0, 4));
 
   let score = input.score;
@@ -808,7 +808,7 @@ async function agentUpdateDraft(env, request, id) {
   }
   if (input.date != null || input.release_date != null) {
     const dt = String(input.date || input.release_date || "").trim();
-    if (dt && !/^\d{4}-\d{2}-\d{2}$/.test(dt)) return fail(400, "date must be YYYY-MM-DD");
+    if (dt && !/^\d{4}-\d{2}(-\d{2})?$/.test(dt)) return fail(400, "date must be YYYY-MM or YYYY-MM-DD");
     sets.push("release_date = ?");
     binds.push(dt);
   }
