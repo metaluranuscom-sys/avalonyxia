@@ -111,6 +111,13 @@ async function initDb(env, request) {
     env.DB.prepare(
       `CREATE INDEX IF NOT EXISTS reviews_status_idx ON reviews (status, idx)`
     ),
+    env.DB.prepare(
+      `CREATE TABLE IF NOT EXISTS best_years (
+         year INTEGER PRIMARY KEY,
+         data TEXT NOT NULL DEFAULT '{}',
+         updated_at TEXT NOT NULL DEFAULT ''
+       )`
+    ),
   ]);
 
   try { await env.DB.prepare("ALTER TABLE reviews ADD COLUMN slug TEXT NOT NULL DEFAULT ''").run(); } catch (e) {}
@@ -512,6 +519,97 @@ async function serveJacket(env, request, name) {
   });
 }
 
+
+/* ------------------------------------------------------------------ */
+/* Best of the Year (admin-entered years; older years are static)      */
+/* ------------------------------------------------------------------ */
+
+function bestYearLabel(year) {
+  return "'" + String(year).slice(2);
+}
+
+function normalizeBest(input) {
+  if (!input || typeof input !== "object") return { error: "JSON body required" };
+  const albumsIn = Array.isArray(input.albums) ? input.albums : [];
+  const deptsIn = Array.isArray(input.departments) ? input.departments : [];
+  if (albumsIn.length > 30) return { error: "too many albums" };
+  if (deptsIn.length > 30) return { error: "too many departments" };
+  const albums = [];
+  for (const a of albumsIn) {
+    const artist = String((a && a.artist) || "").trim().slice(0, 200);
+    const album = String((a && a.album) || "").trim().slice(0, 300);
+    if (!artist || !album) return { error: "each album needs artist and album" };
+    albums.push([albums.length + 1, artist, album, null, -1]);
+  }
+  const departments = [];
+  for (const d of deptsIn) {
+    const title = String((d && d.title) || "").trim().slice(0, 120);
+    const lines = (Array.isArray(d && d.lines) ? d.lines : [])
+      .map((x) => String(x || "").trim().slice(0, 500)).filter(Boolean).slice(0, 60);
+    if (!title || !lines.length) return { error: "each department needs a title and lines" };
+    departments.push([title, lines]);
+  }
+  if (!albums.length && !departments.length) return { error: "nothing to save" };
+  return { value: { albums, departments } };
+}
+
+async function linkBestReviews(env, data) {
+  const { results } = await env.DB.prepare(
+    "SELECT idx, artist, album FROM reviews WHERE status = 'publish'"
+  ).all();
+  const norm = (t) => String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+  const byKey = new Map(results.map((r) => [norm(r.artist) + "|" + norm(r.album), r.idx]));
+  for (const a of data.albums) {
+    const idx = byKey.get(norm(a[1]) + "|" + norm(a[2]));
+    a[4] = typeof idx === "number" ? idx : -1;
+  }
+  return data;
+}
+
+async function publicBest(env, request) {
+  await ensureDb(env, request);
+  const { results } = await env.DB.prepare(
+    "SELECT year, data FROM best_years ORDER BY year ASC"
+  ).all();
+  const best = {};
+  for (const row of results) {
+    try { best[bestYearLabel(row.year)] = JSON.parse(row.data); } catch (e) {}
+  }
+  return json({ best }, 200, { "cache-control": "public, max-age=30" });
+}
+
+async function adminBestList(env, request) {
+  await ensureDb(env, request);
+  const { results } = await env.DB.prepare(
+    "SELECT year, data, updated_at FROM best_years ORDER BY year ASC"
+  ).all();
+  return json({ years: results.map((row) => {
+    let data = { albums: [], departments: [] };
+    try { data = JSON.parse(row.data); } catch (e) {}
+    return { year: row.year, data, updated_at: row.updated_at };
+  }) });
+}
+
+async function adminBestSave(env, request, year) {
+  if (!Number.isInteger(year) || year < 1900 || year > 2100) return fail(400, "bad year");
+  const { value, error } = normalizeBest(await request.json().catch(() => null));
+  if (error) return fail(400, error);
+  await ensureDb(env, request);
+  await linkBestReviews(env, value);
+  await env.DB.prepare(
+    `INSERT INTO best_years (year, data, updated_at) VALUES (?, ?, ?)
+     ON CONFLICT(year) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`
+  ).bind(year, JSON.stringify(value), new Date().toISOString()).run();
+  return json({ year, data: value });
+}
+
+async function adminBestDelete(env, request, year) {
+  await ensureDb(env, request);
+  const res = await env.DB.prepare("DELETE FROM best_years WHERE year = ?").bind(year).run();
+  if (!res.meta || res.meta.changes !== 1) return fail(404, "year not found");
+  return json({ deleted: year });
+}
+
 /* ------------------------------------------------------------------ */
 /* admin API                                                           */
 /* ------------------------------------------------------------------ */
@@ -809,6 +907,16 @@ async function adminApi(env, request, url, auth) {
     if (method === "POST") return adminCreate(env, request);
     return fail(405, "method not allowed");
   }
+  if (path === "/api/admin/best" && method === "GET") {
+    return adminBestList(env, request);
+  }
+  const bestMatch = path.match(/^\/api\/admin\/best\/(\d{4})$/);
+  if (bestMatch) {
+    const year = Number(bestMatch[1]);
+    if (method === "PUT") return adminBestSave(env, request, year);
+    if (method === "DELETE") return adminBestDelete(env, request, year);
+    return fail(405, "method not allowed");
+  }
   if (path === "/api/admin/jackets" && method === "POST") {
     return adminUploadJacket(env, request);
   }
@@ -1092,6 +1200,29 @@ function avalonyxiaInject() {
   window.addEventListener("popstate", syncFromPath);
   syncFromPath();
 
+  fetch("/api/public/best", { headers: { accept: "application/json" }, cache: "no-store" })
+    .then(function (res) { if (!res.ok) throw new Error(res.status); return res.json(); })
+    .then(function (data) {
+      var extra = (data && data.best) || {};
+      var years = Object.keys(extra);
+      if (!years.length || typeof BEST === "undefined") return;
+      years.forEach(function (y) { BEST[y] = extra[y]; });
+      var all = Object.keys(BEST).sort(function (a, b) {
+        return Number(a.slice(1)) - Number(b.slice(1));
+      });
+      yearChips.innerHTML = "";
+      all.forEach(function (y) {
+        var b = document.createElement("button");
+        b.type = "button"; b.className = "year-chip"; b.textContent = y; b.dataset.year = y;
+        b.setAttribute("aria-label", "Best of the Year " + y);
+        b.addEventListener("click", function () { currentYear = y; renderBest(); });
+        yearChips.appendChild(b);
+      });
+      currentYear = all[all.length - 1];
+      renderBest();
+    })
+    .catch(function () {});
+
   fetch("/api/public/reviews", { headers: { accept: "application/json" }, cache: "no-store" })
     .then(function (res) { if (!res.ok) throw new Error(res.status); return res.json(); })
     .then(function (data) {
@@ -1223,6 +1354,11 @@ export default {
       if (path === "/api/public/reviews") {
         if (request.method !== "GET") return fail(405, "method not allowed");
         return publicReviews(env, request);
+      }
+
+      if (path === "/api/public/best") {
+        if (request.method !== "GET") return fail(405, "method not allowed");
+        return publicBest(env, request);
       }
 
       if (path.startsWith("/api/jackets/")) {

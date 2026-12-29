@@ -227,6 +227,7 @@
   <span class="spacer"></span>
   <span class="user" id="userEmail"></span>
   <button class="btn" type="button" id="newBtn">＋ 新規レビュー</button>
+  <button class="btn" type="button" id="bestBtn">年間ベスト</button>
   <button class="btn" type="button" id="themeToggle" aria-label="テーマ切替">ライト</button>
   <button class="btn" type="button" id="logoutBtn">ログアウト</button>
 </header>
@@ -338,6 +339,32 @@
     </form>
   </main>
 </div>
+
+
+<main class="editor-pane" id="bestPane" hidden style="max-width:900px;margin:0 auto">
+  <p class="msg" id="bestMsg" role="status"></p>
+  <div class="editor-head"><h2>年間ベスト</h2><span class="meta">保存すると公開側の年間ベストにその年が増えます</span></div>
+  <div class="row">
+    <div class="field"><label for="bestYear">年</label>
+      <input type="number" id="bestYear" min="1900" max="2100" step="1" placeholder="例: 2026"></div>
+    <div class="field"><label for="bestExisting">入力済みの年</label>
+      <select id="bestExisting"><option value="">（なし）</option></select></div>
+  </div>
+  <div class="field"><label for="bestAlbums">Best Albums（1行に1枚、上から順位順）</label>
+    <textarea id="bestAlbums" rows="12" spellcheck="false" style="min-height:220px"
+      placeholder="ARTIST / Album&#10;ARTIST / Album"></textarea>
+    <p class="hint">レビュー収録済みのアルバムは、名前が一致すれば自動でリンクとジャケットが付きます。</p></div>
+  <div class="field"><label for="bestDepts">各部門賞</label>
+    <textarea id="bestDepts" rows="18" spellcheck="false" style="min-height:320px"
+      placeholder="[Best Tunes]&#10;No.01 : ARTIST / Album / #1. Tune&#10;&#10;[Burrn! Style]&#10;GROUP ： ...&#10;VOCALIST ： ..."></textarea>
+    <p class="hint">[部門名] の行で部門が始まります。空欄でも保存できます。</p></div>
+  <div class="actions">
+    <button class="btn primary" type="button" id="bestSaveBtn">年間ベストを保存</button>
+    <button class="btn" type="button" id="bestBackBtn">レビューに戻る</button>
+    <span class="spacer" style="flex:1"></span>
+    <button class="btn danger" type="button" id="bestDeleteBtn">この年を削除</button>
+  </div>
+</main>
 
 <div class="pv-backdrop" id="previewBackdrop">
   <div class="pv-panel" role="dialog" aria-modal="true" aria-label="公開プレビュー">
@@ -740,6 +767,85 @@
   $("themeToggle").textContent = currentTheme() === "light" ? "ダーク" : "ライト";
   $("themeToggle").addEventListener("click", function () {
     applyTheme(currentTheme() === "light" ? "dark" : "light");
+  });
+
+
+  /* ---------- Best of the Year editor ---------- */
+  var bestYears = [];
+  function bestShowMsg(text, ok) {
+    var el = $("bestMsg"); el.textContent = text;
+    el.className = "msg " + (ok ? "ok" : "err");
+    if (ok) setTimeout(function () { el.className = "msg"; }, 4000);
+  }
+  function fillBest(entry) {
+    $("bestYear").value = entry ? entry.year : "";
+    var data = entry ? entry.data : { albums: [], departments: [] };
+    $("bestAlbums").value = (data.albums || []).map(function (a) {
+      return a[1] + " / " + a[2];
+    }).join("\n");
+    $("bestDepts").value = (data.departments || []).map(function (d) {
+      return "[" + d[0] + "]\n" + d[1].join("\n");
+    }).join("\n\n");
+  }
+  function loadBest() {
+    return api("/api/admin/best").then(function (data) {
+      bestYears = data.years || [];
+      $("bestExisting").innerHTML = '<option value="">（新規）</option>' +
+        bestYears.map(function (y) {
+          return '<option value="' + y.year + '">' + y.year + "</option>";
+        }).join("");
+      if (bestYears.length) {
+        $("bestExisting").value = String(bestYears[bestYears.length - 1].year);
+        fillBest(bestYears[bestYears.length - 1]);
+      } else { fillBest(null); }
+    }).catch(function (e) { bestShowMsg(e.message, false); });
+  }
+  $("bestBtn").addEventListener("click", function () {
+    document.querySelector(".layout").hidden = true;
+    $("bestPane").hidden = false;
+    loadBest();
+  });
+  $("bestBackBtn").addEventListener("click", function () {
+    $("bestPane").hidden = true;
+    document.querySelector(".layout").hidden = false;
+  });
+  $("bestExisting").addEventListener("change", function () {
+    var y = Number($("bestExisting").value);
+    fillBest(bestYears.filter(function (e) { return e.year === y; })[0] || null);
+  });
+  $("bestSaveBtn").addEventListener("click", function () {
+    var year = Number($("bestYear").value);
+    if (!year) { bestShowMsg("年を入れてください。", false); return; }
+    var albums = $("bestAlbums").value.split("\n").map(function (line) {
+      line = line.trim(); if (!line) return null;
+      var i = line.indexOf(" / ");
+      if (i < 0) return { artist: line, album: "" };
+      return { artist: line.slice(0, i).trim(), album: line.slice(i + 3).trim() };
+    }).filter(Boolean);
+    var departments = [], cur = null;
+    $("bestDepts").value.split("\n").forEach(function (line) {
+      line = line.trim(); if (!line) return;
+      var m = line.match(/^\[(.+)\]$/);
+      if (m) { cur = { title: m[1].trim(), lines: [] }; departments.push(cur); }
+      else if (cur) cur.lines.push(line);
+    });
+    $("bestSaveBtn").disabled = true;
+    api("/api/admin/best/" + year, {
+      method: "PUT", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ albums: albums, departments: departments })
+    }).then(function () {
+      bestShowMsg(year + "年の年間ベストを保存しました。", true);
+      return loadBest();
+    }).catch(function (e) { bestShowMsg(e.message, false); })
+      .then(function () { $("bestSaveBtn").disabled = false; });
+  });
+  $("bestDeleteBtn").addEventListener("click", function () {
+    var year = Number($("bestYear").value);
+    if (!year || !confirm(year + "年の年間ベストを削除しますか？")) return;
+    api("/api/admin/best/" + year, { method: "DELETE" }).then(function () {
+      bestShowMsg(year + "年を削除しました。", true);
+      return loadBest();
+    }).catch(function (e) { bestShowMsg(e.message, false); });
   });
 
   /* ---------- init ---------- */
