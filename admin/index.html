@@ -249,22 +249,25 @@
 
   .wp-menu{top:var(--topbar-h,57px);height:calc(100dvh - var(--topbar-h,57px))}
   #menuCollapse{margin-bottom:0}
+
+  .wp-menu .topbar{flex-direction:column;align-items:flex-start;position:static;border-bottom:2px solid #2ee6a8;margin-bottom:8px}
+  .wp-menu.collapsed .topbar h1,.wp-menu.collapsed .topbar a,.wp-menu.collapsed .topbar .user{display:none}
+  .wp-menu{top:0;height:100dvh}
 </style>
 </head>
 <body>
-<header class="topbar">
-  <button class="btn" type="button" id="menuToggle" aria-label="メニュー">☰</button>
-  <h1>AvalonyxiA <span class="mint">管理画面</span></h1>
-  <a href="/" target="_blank" rel="noopener">公開サイトを見る ↗</a>
-  <span class="spacer"></span>
-  <span class="user" id="userEmail"></span>
-  <button class="btn" type="button" id="newBtn">＋ 新規レビュー</button>
-  <button class="btn" type="button" id="themeToggle" aria-label="テーマ切替">ライト</button>
-  <button class="btn" type="button" id="logoutBtn">ログアウト</button>
-</header>
+<button class="btn" type="button" id="menuToggle" aria-label="メニュー" style="position:fixed;top:8px;left:8px;z-index:60">☰</button>
 
 <div class="wp-wrap">
 <nav class="wp-menu" id="wpMenu" aria-label="管理メニュー">
+<header class="topbar">
+    <h1>AvalonyxiA <span class="mint">管理画面</span></h1>
+  <a href="/" target="_blank" rel="noopener">公開サイトを見る ↗</a>
+    <span class="user" id="userEmail"></span>
+    <button class="btn" type="button" id="themeToggle" aria-label="テーマ切替">ライト</button>
+  <button class="btn" type="button" id="logoutBtn">ログアウト</button>
+</header>
+
   <button type="button" id="menuCollapse" aria-label="メニュー最小化"><span class="ico">◀</span><span class="lbl">最小化</span></button>
   <h3>投稿</h3>
   <button type="button" id="menuReviews" class="active"><span class="ico">☰</span><span class="lbl">レビュー一覧</span></button>
