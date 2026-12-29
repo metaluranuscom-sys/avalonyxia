@@ -392,14 +392,7 @@
     <div class="field"><label for="bestExisting">入力済みの年</label>
       <select id="bestExisting"><option value="">（なし）</option></select></div>
   </div>
-  <div class="field"><label for="bestAlbums">Best Albums（1行に1枚、上から順位順）</label>
-    <textarea id="bestAlbums" rows="12" spellcheck="false" style="min-height:220px"
-      placeholder="ARTIST / Album&#10;ARTIST / Album"></textarea>
-    <p class="hint">レビュー収録済みのアルバムは、名前が一致すれば自動でリンクとジャケットが付きます。</p></div>
-  <div class="field"><label for="bestDepts">各部門賞</label>
-    <textarea id="bestDepts" rows="18" spellcheck="false" style="min-height:320px"
-      placeholder="[Best Tunes]&#10;No.01 : ARTIST / Album / #1. Tune&#10;&#10;[Burrn! Style]&#10;GROUP ： ...&#10;VOCALIST ： ..."></textarea>
-    <p class="hint">[部門名] の行で部門が始まります。空欄でも保存できます。</p></div>
+  <div id="bestForm"></div>
   <div class="actions">
     <button class="btn primary" type="button" id="bestSaveBtn">年間ベストを保存</button>
     <span class="spacer" style="flex:1"></span>
@@ -831,15 +824,70 @@
     el.className = "msg " + (ok ? "ok" : "err");
     if (ok) setTimeout(function () { el.className = "msg"; }, 4000);
   }
+
+  var BURRN = ["GROUP","VOCALIST","GUITARIST","BASSIST","DRUMMER","KEYBORDIST","LIVE PERFORMANCE IN JAPAN","BEST ALBUM","BEST TUNE","BEST SONGWRITER","BRIGHTEST HOPE","BEST ALBUM COVER","BEST DVD","SHINING STAR","PLEASURE","BORN"];
+  function bestRow(label, id, val) {
+    return '<div class="row" style="align-items:center;margin:4px 0"><div style="flex:0 0 190px" class="meta">' + label + '</div>' +
+      '<div class="field" style="flex:1;margin:0"><input type="text" id="' + id + '" value="' +
+      String(val || "").replace(/&/g,"&amp;").replace(/"/g,"&quot;") + '" autocomplete="off"></div></div>';
+  }
+  function deptLines(data, name) {
+    var d = (data.departments || []).filter(function (x) { return x[0] === name; })[0];
+    return d ? d[1] : [];
+  }
+  function stripNo(line) { return String(line || "").replace(/^No\.\d+\s*[:：]\s*/, ""); }
+  function buildBestForm(data) {
+    var html = '<h3>Best Albums</h3>';
+    for (var i = 0; i < 10; i++) {
+      var a = (data.albums || [])[i];
+      html += bestRow("No." + (i + 1), "ba" + i, a ? a[1] + " / " + a[2] : "");
+    }
+    html += '<h3>Best Tunes</h3>';
+    var tunes = deptLines(data, "Best Tunes");
+    for (var i = 0; i < 10; i++) html += bestRow("No." + (i + 1), "bt" + i, stripNo(tunes[i]));
+    html += '<h3>Best Cover Songs</h3>';
+    var covers = deptLines(data, "Best Cover Songs");
+    for (var i = 0; i < 3; i++) html += bestRow("No." + (i + 1), "bc" + i, stripNo(covers[i]));
+    html += '<h3>Best Artworks</h3>';
+    var arts = deptLines(data, "Best Artworks");
+    for (var i = 0; i < 3; i++) html += bestRow("No." + (i + 1), "bw" + i, stripNo(arts[i]));
+    html += '<h3>Burrn! Style</h3>';
+    var burrn = deptLines(data, "Burrn! Style");
+    BURRN.forEach(function (name, i) {
+      var line = burrn.filter(function (l) { return l.indexOf(name) === 0; })[0] || "";
+      html += bestRow(name, "bb" + i, line.replace(/^[^：:]+[：:]\s*/, ""));
+    });
+    $("bestForm").innerHTML = html;
+  }
+  function collectBest() {
+    var albums = [];
+    for (var i = 0; i < 10; i++) {
+      var v = $("ba" + i).value.trim(); if (!v) continue;
+      var j = v.indexOf(" / ");
+      albums.push(j < 0 ? { artist: v, album: "" } : { artist: v.slice(0, j).trim(), album: v.slice(j + 3).trim() });
+    }
+    function numbered(prefix, n) {
+      var out = [];
+      for (var i = 0; i < n; i++) {
+        var v = $(prefix + i).value.trim();
+        if (v) out.push("No." + String(i + 1).padStart(2, "0") + " : " + v);
+      }
+      return out;
+    }
+    var departments = [
+      { title: "Best Tunes", lines: numbered("bt", 10) },
+      { title: "Best Cover Songs", lines: numbered("bc", 3) },
+      { title: "Best Artworks", lines: numbered("bw", 3) },
+      { title: "Burrn! Style", lines: BURRN.map(function (name, i) {
+          return name + " ： " + ($("bb" + i).value.trim() || "-");
+        }) }
+    ].filter(function (d) { return d.lines.length; });
+    return { albums: albums, departments: departments };
+  }
   function fillBest(entry) {
     $("bestYear").value = entry ? entry.year : "";
     var data = entry ? entry.data : { albums: [], departments: [] };
-    $("bestAlbums").value = (data.albums || []).map(function (a) {
-      return a[1] + " / " + a[2];
-    }).join("\n");
-    $("bestDepts").value = (data.departments || []).map(function (d) {
-      return "[" + d[0] + "]\n" + d[1].join("\n");
-    }).join("\n\n");
+    buildBestForm(data);
   }
   function loadBest() {
     return api("/api/admin/best").then(function (data) {
@@ -919,19 +967,8 @@
   $("bestSaveBtn").addEventListener("click", function () {
     var year = Number($("bestYear").value);
     if (!year) { bestShowMsg("年を入れてください。", false); return; }
-    var albums = $("bestAlbums").value.split("\n").map(function (line) {
-      line = line.trim(); if (!line) return null;
-      var i = line.indexOf(" / ");
-      if (i < 0) return { artist: line, album: "" };
-      return { artist: line.slice(0, i).trim(), album: line.slice(i + 3).trim() };
-    }).filter(Boolean);
-    var departments = [], cur = null;
-    $("bestDepts").value.split("\n").forEach(function (line) {
-      line = line.trim(); if (!line) return;
-      var m = line.match(/^\[(.+)\]$/);
-      if (m) { cur = { title: m[1].trim(), lines: [] }; departments.push(cur); }
-      else if (cur) cur.lines.push(line);
-    });
+    var collected = collectBest();
+    var albums = collected.albums, departments = collected.departments;
     $("bestSaveBtn").disabled = true;
     api("/api/admin/best/" + year, {
       method: "PUT", headers: { "content-type": "application/json" },
