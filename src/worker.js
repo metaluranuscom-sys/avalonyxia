@@ -1336,7 +1336,7 @@ async function serveIndex(env, request) {
   let html = await res.text();
   const meta = await reviewMeta(env, request);
   if (meta) html = html.replace(/<title>[^<]*<\/title>/, meta);
-  if (html.includes("<head>")) html = html.replace("<head>", '<head><base href="/"><style>body:not(.live) #latestGrid,body:not(.live) .result-count{visibility:hidden}</style><script>setTimeout(function(){document.body&&document.body.classList.add("live")},2500)</' + 'script>');
+  if (html.includes("<head>")) html = html.replace("<head>", '<head><base href="/"><style>body:not(.live) main,body:not(.live) .drawer-group{visibility:hidden}</style><script>setTimeout(function(){document.body&&document.body.classList.add("live")},2500)</' + 'script>');
   if (html.includes("</body>")) {
     html = html.replace("</body>", INJECT_SCRIPT + "\n</body>");
   } else {
