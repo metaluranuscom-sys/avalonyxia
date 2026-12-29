@@ -220,7 +220,7 @@
   }
 
   .wp-wrap{display:flex;align-items:stretch}
-  .wp-menu{display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow:auto;width:180px;flex:0 0 180px;background:#0d1512;border-right:1px solid #22332b;padding:12px 0}
+  .wp-menu{display:flex;flex-direction:column;position:sticky;top:0;height:100dvh;overflow:auto;width:180px;flex:0 0 180px;background:#0d1512;border-right:1px solid #22332b;padding:12px 0}
   .wp-menu h3{margin:14px 16px 6px;font-size:12px;letter-spacing:.08em;color:#8fb8a6;font-weight:600}
   .wp-menu button{display:block;width:100%;text-align:left;background:none;border:0;color:inherit;padding:9px 16px;font:inherit;cursor:pointer}
   .wp-menu button:hover{background:#16241d}
@@ -244,6 +244,8 @@
     .wp-menu.collapsed h3,.wp-menu.collapsed .lbl{display:inline}
   }
   #menuCollapse{margin-top:auto;border-top:1px solid #22332b}
+
+  @media(max-width:820px){#menuCollapse{display:none}}
 </style>
 </head>
 <body>
@@ -260,12 +262,14 @@
 
 <div class="wp-wrap">
 <nav class="wp-menu" id="wpMenu" aria-label="管理メニュー">
+  <button type="button" id="menuCollapse" aria-label="メニュー最小化"><span class="ico">◀</span><span class="lbl">最小化</span></button>
+  <h3>投稿</h3>
   <button type="button" id="menuReviews" class="active"><span class="ico">☰</span><span class="lbl">レビュー一覧</span></button>
   <button type="button" id="menuNewReview"><span class="ico">＋</span><span class="lbl">新規レビュー</span></button>
+  <h3>固定ページ</h3>
   <button type="button" id="menuPages"><span class="ico">▤</span><span class="lbl">固定ページ一覧</span></button>
-  <button type="button" id="menuBest"><span class="ico">★</span><span class="lbl">年間ベスト</span></button>
+  <button type="button" id="menuBest"><span class="ico">★</span><span class="lbl">新規年間ベスト</span></button>
   <button type="button" id="menuInfo"><span class="ico">ⓘ</span><span class="lbl">インフォ</span></button>
-  <button type="button" id="menuCollapse" aria-label="メニュー最小化"><span class="ico" id="collapseIco">◀</span><span class="lbl">最小化</span></button>
 </nav>
 <div class="wp-main">
 <div class="layout" id="reviewsLayout">
@@ -857,7 +861,7 @@
       html += bestRow(name, "bb" + i, line.replace(/^[^：:]+[：:]\s*/, ""));
     });
     var yr = Number($("bestYear").value);
-    var cands = reviews.filter(function (r) { return yr && r.year === yr; })
+    var cands = reviews.filter(function (r) { return !yr || r.year === yr; })
       .map(function (r) { return r.artist + " / " + r.album; });
     html += '<datalist id="bestCandidates">' + cands.map(function (c) {
       return '<option value="' + c.replace(/&/g,"&amp;").replace(/"/g,"&quot;") + '">';
@@ -965,11 +969,6 @@
     }).catch(function (e) { infoShowMsg(e.message, false); })
       .then(function () { $("infoSaveBtn").disabled = false; });
   });
-  $("bestYear").addEventListener("change", function () {
-    var cur = collectBest();
-    buildBestForm({ albums: cur.albums.map(function(a,i){return [i+1,a.artist,a.album];}),
-      departments: cur.departments.map(function(d){return [d.title,d.lines];}) });
-  });
   $("bestExisting").addEventListener("change", function () {
     var y = Number($("bestExisting").value);
     fillBest(bestYears.filter(function (e) { return e.year === y; })[0] || null);
@@ -1009,9 +1008,9 @@
 <script>
 (function(){
   var menu=document.getElementById('wpMenu');
-  if(localStorage.getItem('avalonyxia-admin-menu')==='collapsed'){menu.classList.add('collapsed');document.getElementById('collapseIco').textContent='▶';}
+  if(localStorage.getItem('avalonyxia-admin-menu')==='collapsed')menu.classList.add('collapsed');
   document.getElementById('menuCollapse').addEventListener('click',function(){
-    menu.classList.toggle('collapsed');document.getElementById('collapseIco').textContent=menu.classList.contains('collapsed')?'▶':'◀';
+    menu.classList.toggle('collapsed');
     localStorage.setItem('avalonyxia-admin-menu',menu.classList.contains('collapsed')?'collapsed':'');
   });
   document.getElementById('menuToggle').addEventListener('click',function(){menu.classList.toggle('open');});
