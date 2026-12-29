@@ -828,7 +828,7 @@
   var BURRN = ["GROUP","VOCALIST","GUITARIST","BASSIST","DRUMMER","KEYBORDIST","LIVE PERFORMANCE IN JAPAN","BEST ALBUM","BEST TUNE","BEST SONGWRITER","BRIGHTEST HOPE","BEST ALBUM COVER","BEST DVD","SHINING STAR","PLEASURE","BORN"];
   function bestRow(label, id, val) {
     return '<div class="row" style="align-items:center;margin:4px 0"><div style="flex:0 0 190px" class="meta">' + label + '</div>' +
-      '<div class="field" style="flex:1;margin:0"><input type="text" id="' + id + '" value="' +
+      '<div class="field" style="flex:1;margin:0"><input type="text" list="bestCandidates" id="' + id + '" value="' +
       String(val || "").replace(/&/g,"&amp;").replace(/"/g,"&quot;") + '" autocomplete="off"></div></div>';
   }
   function deptLines(data, name) {
@@ -857,6 +857,12 @@
       var line = burrn.filter(function (l) { return l.indexOf(name) === 0; })[0] || "";
       html += bestRow(name, "bb" + i, line.replace(/^[^：:]+[：:]\s*/, ""));
     });
+    var yr = Number($("bestYear").value);
+    var cands = reviews.filter(function (r) { return !yr || r.year === yr; })
+      .map(function (r) { return r.artist + " / " + r.album; });
+    html += '<datalist id="bestCandidates">' + cands.map(function (c) {
+      return '<option value="' + c.replace(/&/g,"&amp;").replace(/"/g,"&quot;") + '">';
+    }).join("") + '</datalist>';
     $("bestForm").innerHTML = html;
   }
   function collectBest() {
