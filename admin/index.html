@@ -260,14 +260,12 @@
 
 <div class="wp-wrap">
 <nav class="wp-menu" id="wpMenu" aria-label="管理メニュー">
-  <button type="button" id="menuCollapse" aria-label="メニュー最小化"><span class="ico">◀</span><span class="lbl">最小化</span></button>
-  <h3>投稿</h3>
   <button type="button" id="menuReviews" class="active"><span class="ico">☰</span><span class="lbl">レビュー一覧</span></button>
   <button type="button" id="menuNewReview"><span class="ico">＋</span><span class="lbl">新規レビュー</span></button>
-  <h3>固定ページ</h3>
   <button type="button" id="menuPages"><span class="ico">▤</span><span class="lbl">固定ページ一覧</span></button>
-  <button type="button" id="menuBest"><span class="ico">★</span><span class="lbl">新規年間ベスト</span></button>
+  <button type="button" id="menuBest"><span class="ico">★</span><span class="lbl">年間ベスト</span></button>
   <button type="button" id="menuInfo"><span class="ico">ⓘ</span><span class="lbl">インフォ</span></button>
+  <button type="button" id="menuCollapse" aria-label="メニュー最小化"><span class="ico" id="collapseIco">◀</span><span class="lbl">最小化</span></button>
 </nav>
 <div class="wp-main">
 <div class="layout" id="reviewsLayout">
@@ -1011,9 +1009,9 @@
 <script>
 (function(){
   var menu=document.getElementById('wpMenu');
-  if(localStorage.getItem('avalonyxia-admin-menu')==='collapsed')menu.classList.add('collapsed');
+  if(localStorage.getItem('avalonyxia-admin-menu')==='collapsed'){menu.classList.add('collapsed');document.getElementById('collapseIco').textContent='▶';}
   document.getElementById('menuCollapse').addEventListener('click',function(){
-    menu.classList.toggle('collapsed');
+    menu.classList.toggle('collapsed');document.getElementById('collapseIco').textContent=menu.classList.contains('collapsed')?'▶':'◀';
     localStorage.setItem('avalonyxia-admin-menu',menu.classList.contains('collapsed')?'collapsed':'');
   });
   document.getElementById('menuToggle').addEventListener('click',function(){menu.classList.toggle('open');});
