@@ -1334,9 +1334,23 @@ async function serveIndex(env, request) {
   const type = res.headers.get("content-type") || "";
   if (!res.ok || !type.includes("text/html")) return res;
   let html = await res.text();
+  try {
+    await ensureDb(env, request);
+    const { results } = await env.DB.prepare(
+      `SELECT id, idx, artist, album, year, label, score, initial, artwork, body
+         FROM reviews WHERE status = 'publish' ORDER BY idx ASC`
+    ).all();
+    if (results.length) {
+      const raw = results.map((r) => [r.artist, r.album, r.year, r.label, r.score, r.initial, r.artwork, r.body]);
+      const rawJson = JSON.stringify(raw).replace(/</g, "\\u003c");
+      html = html.replace(/var RAW_REVIEWS = \[[\s\S]*?\];\n(?=var REVIEWS)/, "var RAW_REVIEWS = " + rawJson + ";\n");
+      html = html.replace(/var POST_IDS = \[[^\]]*\];/, "var POST_IDS = " + JSON.stringify(results.map((r) => r.id)) + ";");
+      html = html.split("全979件").join("全" + results.length + "件");
+    }
+  } catch (e) {}
   const meta = await reviewMeta(env, request);
   if (meta) html = html.replace(/<title>[^<]*<\/title>/, meta);
-  if (html.includes("<head>")) html = html.replace("<head>", '<head><base href="/"><style>body:not(.live) main,body:not(.live) .drawer-group{visibility:hidden}</style><script>setTimeout(function(){document.body&&document.body.classList.add("live")},2500)</' + 'script>');
+  if (html.includes("<head>")) html = html.replace("<head>", '<head><base href="/"><script>setTimeout(function(){document.body&&document.body.classList.add("live")},2500)</' + 'script>');
   if (html.includes("</body>")) {
     html = html.replace("</body>", INJECT_SCRIPT + "\n</body>");
   } else {
