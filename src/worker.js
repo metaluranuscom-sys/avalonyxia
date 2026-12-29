@@ -610,6 +610,25 @@ async function adminBestDelete(env, request, year) {
   return json({ deleted: year });
 }
 
+
+const DEFAULT_INFO_HTML = "<h3>当サイトについて</h3>\n    <h4>AvalonyxiA</h4>\n    <p>当サイト AvalonyxiA は metaluranus.com の管理人 Tk Abruzzi が自身の所有する HR/HM のディスク・レビューを行うウェブ・サイトです。</p>\n    <p>サイト名の AvalonyxiA は 'Avalon'、'Nyx'、'Gaia' の3つの単語を合わせた造語であり、既存のバンド、団体等とは一切関係ありません。Tobias Sammet's AVANTASIA と響きが似てるのは偶然です。</p>\n    <h4>管理人 Tk Abruzzi の嗜好</h4>\n    <p>HR/HM に分類され、主にメロディックなサウンドのものを好みますが、そうでない音楽性でも「カッコ良ければなんでもOK」な雑食タイプです。クラシックも好きなので、フレーズが引用されているのに気付くと大抵指摘します。</p>\n    <h3>レビューの構成・見方</h3>\n    <h4>アルバム・データ</h4>\n    <p>Label には入手した音源の発売元（レコード会社）を記入しています。ここ見れば書いたアルバムが日本盤なのか輸入盤なのか、分かる人には分かると思います。輸入盤を購入し、デジタル配信等でボーナス・トラックを入手することがありますが、その際はなるべく記載しています。ここ数年は購入するCDの大半は輸入盤です。</p>\n    <h4>レビュー本文</h4>\n    <p>気に入った曲名を挙げて印象や解説を記載した後で全体的な感想等を書くというスタイルです。</p>\n    <p>基本的には \"聴きこんでから\" 書くことにしているので、発売日の日のうちに更新したりすることはありません。また、月日を経てアルバムの評価が変化しても書き直すことはほとんどありません。</p>\n    <h4>評価</h4>\n    <p>100点満点。他のアルバムと比較しながらまず10段階で何点台にするか決め、1ケタ目で調整していく流れです。同じ年リリースのアルバムではなるべく同じ評価にならないようにしています。辛口、点数が厳しいなど言われる事が多々ありますが、それは他が高過ぎなだけだと思っています。</p>\n    <p>Uli Jon Roth、Ihsahn (EMPEROR)、Michael Kiske を始めとした、特別好きなミュージシャンが関わっていたりすると評価が高くなる傾向があります。また、アルバムへの期待値から、予期せぬ音楽性の変化があった等の理由で評価が極端に低くなることもあります。</p>\n    <p>一部 ∞ という評価がありますが、これについては極めて個人的かつ盲目的な感情によるもので、当サイトとしても「特殊な評価」という位置づけです。</p>\n    <h3>広告について</h3>\n    <h4>アフィリエイト</h4>\n    <p>レビュー記事には Apple Music、Amazon.co.jp 等へのリンクを貼っています。これらによる収益は全てサイト運営及びコンテンツ（レビュー）の充実化に使用します。</p>\n    <p>当サイトはAmazonアソシエイト・プログラムの参加者です。Amazon.co.jpを宣伝しリンクすることによってサイトが紹介料を獲得できる手段を提供することを目的に設定されたアフィリエイトプログラムです。</p>";
+async function publicInfo(env, request) {
+  await ensureDb(env, request);
+  const row = await env.DB.prepare("SELECT value FROM meta WHERE key = 'info_html'").first();
+  return json({ html: row && row.value ? row.value : DEFAULT_INFO_HTML }, 200,
+    { "cache-control": "public, max-age=30" });
+}
+async function adminInfoSave(env, request) {
+  const input = await request.json().catch(() => null);
+  const html = String((input && input.html) || "");
+  if (!html.trim() || html.length > 100000) return fail(400, "html required (max 100000 chars)");
+  await ensureDb(env, request);
+  await env.DB.prepare(
+    "INSERT INTO meta (key, value) VALUES ('info_html', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+  ).bind(html).run();
+  return json({ ok: true });
+}
+
 /* ------------------------------------------------------------------ */
 /* admin API                                                           */
 /* ------------------------------------------------------------------ */
@@ -907,6 +926,11 @@ async function adminApi(env, request, url, auth) {
     if (method === "POST") return adminCreate(env, request);
     return fail(405, "method not allowed");
   }
+  if (path === "/api/admin/info") {
+    if (method === "GET") return publicInfo(env, request);
+    if (method === "PUT") return adminInfoSave(env, request);
+    return fail(405, "method not allowed");
+  }
   if (path === "/api/admin/best" && method === "GET") {
     return adminBestList(env, request);
   }
@@ -1200,6 +1224,21 @@ function avalonyxiaInject() {
   window.addEventListener("popstate", syncFromPath);
   syncFromPath();
 
+  fetch("/api/public/info", { headers: { accept: "application/json" }, cache: "no-store" })
+    .then(function (res) { if (!res.ok) throw new Error(res.status); return res.json(); })
+    .then(function (data) {
+      var sec = document.getElementById("info");
+      if (!sec || !data || !data.html) return;
+      var head = sec.querySelector(".sec-head");
+      var lead = sec.querySelector(".sec-lead");
+      sec.innerHTML = "";
+      if (head) sec.appendChild(head);
+      if (lead) sec.appendChild(lead);
+      var div = document.createElement("div");
+      div.innerHTML = data.html;
+      sec.appendChild(div);
+    }).catch(function () {});
+
   fetch("/api/public/best", { headers: { accept: "application/json" }, cache: "no-store" })
     .then(function (res) { if (!res.ok) throw new Error(res.status); return res.json(); })
     .then(function (data) {
@@ -1361,6 +1400,10 @@ export default {
         return publicBest(env, request);
       }
 
+      if (path === "/api/public/info") {
+        if (request.method !== "GET") return fail(405, "method not allowed");
+        return publicInfo(env, request);
+      }
       if (path.startsWith("/api/jackets/")) {
         if (request.method !== "GET") return fail(405, "method not allowed");
         return serveJacket(env, request, decodeURIComponent(path.slice("/api/jackets/".length)));

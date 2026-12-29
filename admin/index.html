@@ -227,7 +227,11 @@
   <span class="spacer"></span>
   <span class="user" id="userEmail"></span>
   <button class="btn" type="button" id="newBtn">＋ 新規レビュー</button>
-  <button class="btn" type="button" id="bestBtn">年間ベスト</button>
+  <nav aria-label="管理メニュー" style="display:flex;gap:6px">
+    <button class="btn primary" type="button" id="menuReviews">レビュー</button>
+    <button class="btn" type="button" id="menuBest">年間ベスト</button>
+    <button class="btn" type="button" id="menuInfo">インフォ</button>
+  </nav>
   <button class="btn" type="button" id="themeToggle" aria-label="テーマ切替">ライト</button>
   <button class="btn" type="button" id="logoutBtn">ログアウト</button>
 </header>
@@ -360,9 +364,20 @@
     <p class="hint">[部門名] の行で部門が始まります。空欄でも保存できます。</p></div>
   <div class="actions">
     <button class="btn primary" type="button" id="bestSaveBtn">年間ベストを保存</button>
-    <button class="btn" type="button" id="bestBackBtn">レビューに戻る</button>
     <span class="spacer" style="flex:1"></span>
     <button class="btn danger" type="button" id="bestDeleteBtn">この年を削除</button>
+  </div>
+</main>
+
+
+<main class="editor-pane" id="infoPane" hidden style="max-width:900px;margin:0 auto">
+  <p class="msg" id="infoMsg" role="status"></p>
+  <div class="editor-head"><h2>インフォ</h2><span class="meta">保存すると公開側のインフォに反映されます</span></div>
+  <div class="field"><label for="infoHtml">本文（HTML）</label>
+    <textarea id="infoHtml" rows="28" spellcheck="false" style="min-height:520px"></textarea>
+    <p class="hint">見出しは h3 / h4、段落は p で書きます。</p></div>
+  <div class="actions">
+    <button class="btn primary" type="button" id="infoSaveBtn">インフォを保存</button>
   </div>
 </main>
 
@@ -800,14 +815,40 @@
       } else { fillBest(null); }
     }).catch(function (e) { bestShowMsg(e.message, false); });
   }
-  $("bestBtn").addEventListener("click", function () {
-    document.querySelector(".layout").hidden = true;
-    $("bestPane").hidden = false;
-    loadBest();
-  });
-  $("bestBackBtn").addEventListener("click", function () {
-    $("bestPane").hidden = true;
-    document.querySelector(".layout").hidden = false;
+  function showPane(name) {
+    document.querySelector(".layout").hidden = name !== "reviews";
+    $("bestPane").hidden = name !== "best";
+    $("infoPane").hidden = name !== "info";
+    [["menuReviews", "reviews"], ["menuBest", "best"], ["menuInfo", "info"]]
+      .forEach(function (pair) {
+        $(pair[0]).className = "btn" + (pair[1] === name ? " primary" : "");
+      });
+    if (name === "best") loadBest();
+    if (name === "info") loadInfo();
+  }
+  $("menuReviews").addEventListener("click", function () { showPane("reviews"); });
+  $("menuBest").addEventListener("click", function () { showPane("best"); });
+  $("menuInfo").addEventListener("click", function () { showPane("info"); });
+
+  function infoShowMsg(text, ok) {
+    var el = $("infoMsg"); el.textContent = text;
+    el.className = "msg " + (ok ? "ok" : "err");
+    if (ok) setTimeout(function () { el.className = "msg"; }, 4000);
+  }
+  function loadInfo() {
+    return api("/api/admin/info").then(function (data) {
+      $("infoHtml").value = data.html || "";
+    }).catch(function (e) { infoShowMsg(e.message, false); });
+  }
+  $("infoSaveBtn").addEventListener("click", function () {
+    $("infoSaveBtn").disabled = true;
+    api("/api/admin/info", {
+      method: "PUT", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ html: $("infoHtml").value })
+    }).then(function () {
+      infoShowMsg("インフォを保存しました。", true);
+    }).catch(function (e) { infoShowMsg(e.message, false); })
+      .then(function () { $("infoSaveBtn").disabled = false; });
   });
   $("bestExisting").addEventListener("change", function () {
     var y = Number($("bestExisting").value);
