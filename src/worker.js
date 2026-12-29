@@ -573,7 +573,11 @@ async function publicBest(env, request) {
   ).all();
   const best = {};
   for (const row of results) {
-    try { best[bestYearLabel(row.year)] = JSON.parse(row.data); } catch (e) {}
+    try {
+      // Re-link on read so a review published after the best was saved
+      // picks up its link/jacket without re-saving the best.
+      best[bestYearLabel(row.year)] = await linkBestReviews(env, JSON.parse(row.data));
+    } catch (e) {}
   }
   return json({ best }, 200, { "cache-control": "public, max-age=30" });
 }
