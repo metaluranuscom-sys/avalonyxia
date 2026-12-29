@@ -246,6 +246,9 @@
   #menuCollapse{margin-top:auto;border-top:1px solid #22332b}
 
   @media(max-width:820px){#menuCollapse{display:none}}
+
+  .wp-menu{top:var(--topbar-h,57px);height:calc(100dvh - var(--topbar-h,57px))}
+  #menuCollapse{margin-bottom:0}
 </style>
 </head>
 <body>
@@ -1008,6 +1011,8 @@
 <script>
 (function(){
   var menu=document.getElementById('wpMenu');
+  function setTopbarH(){var t=document.querySelector('.topbar');if(t)document.documentElement.style.setProperty('--topbar-h',t.offsetHeight+'px');}
+  setTopbarH();window.addEventListener('resize',setTopbarH);
   if(localStorage.getItem('avalonyxia-admin-menu')==='collapsed')menu.classList.add('collapsed');
   document.getElementById('menuCollapse').addEventListener('click',function(){
     menu.classList.toggle('collapsed');
