@@ -218,6 +218,17 @@
   @media (max-width: 820px) {
     html[data-theme="light"] .list-pane { border-bottom-color:#d8d2c2; }
   }
+
+  .wp-wrap{display:flex;align-items:stretch}
+  .wp-menu{width:180px;flex:0 0 180px;background:#0d1512;border-right:1px solid #22332b;padding:12px 0}
+  .wp-menu h3{margin:14px 16px 6px;font-size:12px;letter-spacing:.08em;color:#8fb8a6;font-weight:600}
+  .wp-menu button{display:block;width:100%;text-align:left;background:none;border:0;color:inherit;padding:9px 16px;font:inherit;cursor:pointer}
+  .wp-menu button:hover{background:#16241d}
+  .wp-menu button.active{background:#0a9a72;color:#04120c;font-weight:700}
+  .wp-main{flex:1;min-width:0}
+  .page-row{display:flex;justify-content:space-between;align-items:center;padding:14px 4px;border-bottom:1px solid #22332b;cursor:pointer}
+  .page-row:hover{background:#16241d}
+  @media(max-width:820px){.wp-menu{width:132px;flex-basis:132px}}
 </style>
 </head>
 <body>
@@ -227,16 +238,22 @@
   <span class="spacer"></span>
   <span class="user" id="userEmail"></span>
   <button class="btn" type="button" id="newBtn">＋ 新規レビュー</button>
-  <nav aria-label="管理メニュー" style="display:flex;gap:6px">
-    <button class="btn primary" type="button" id="menuReviews">レビュー</button>
-    <button class="btn" type="button" id="menuBest">年間ベスト</button>
-    <button class="btn" type="button" id="menuInfo">インフォ</button>
-  </nav>
   <button class="btn" type="button" id="themeToggle" aria-label="テーマ切替">ライト</button>
   <button class="btn" type="button" id="logoutBtn">ログアウト</button>
 </header>
 
-<div class="layout">
+<div class="wp-wrap">
+<nav class="wp-menu" aria-label="管理メニュー">
+  <h3>投稿</h3>
+  <button type="button" id="menuReviews" class="active">レビュー一覧</button>
+  <button type="button" id="menuNewReview">新規レビュー</button>
+  <h3>固定ページ</h3>
+  <button type="button" id="menuPages">固定ページ一覧</button>
+  <button type="button" id="menuBest">新規年間ベスト</button>
+  <button type="button" id="menuInfo">インフォ</button>
+</nav>
+<div class="wp-main">
+<div class="layout" id="reviewsLayout">
   <aside class="list-pane">
     <div class="filters">
       <input type="search" id="search" placeholder="アーティスト / アルバムで検索" aria-label="検索">
@@ -345,6 +362,11 @@
 </div>
 
 
+<main class="editor-pane" id="pagesPane" hidden style="max-width:900px;margin:0 auto">
+  <div class="editor-head"><h2>固定ページ</h2><span class="meta">編集したいページを選んでください</span></div>
+  <div id="pagesList"></div>
+</main>
+
 <main class="editor-pane" id="bestPane" hidden style="max-width:900px;margin:0 auto">
   <p class="msg" id="bestMsg" role="status"></p>
   <div class="editor-head"><h2>年間ベスト</h2><span class="meta">保存すると公開側の年間ベストにその年が増えます</span></div>
@@ -381,6 +403,7 @@
   </div>
 </main>
 
+</div></div>
 <div class="pv-backdrop" id="previewBackdrop">
   <div class="pv-panel" role="dialog" aria-modal="true" aria-label="公開プレビュー">
     <div class="pv-bar">
@@ -816,18 +839,41 @@
     }).catch(function (e) { bestShowMsg(e.message, false); });
   }
   function showPane(name) {
-    document.querySelector(".layout").hidden = name !== "reviews";
+    $("reviewsLayout").hidden = name !== "reviews";
+    $("pagesPane").hidden = name !== "pages";
     $("bestPane").hidden = name !== "best";
     $("infoPane").hidden = name !== "info";
-    [["menuReviews", "reviews"], ["menuBest", "best"], ["menuInfo", "info"]]
-      .forEach(function (pair) {
-        $(pair[0]).className = "btn" + (pair[1] === name ? " primary" : "");
-      });
+    [["menuReviews", "reviews"], ["menuPages", "pages"], ["menuBest", "best"], ["menuInfo", "info"]]
+      .forEach(function (pair) { $(pair[0]).className = pair[1] === name ? "active" : ""; });
     if (name === "best") loadBest();
     if (name === "info") loadInfo();
+    if (name === "pages") loadPages();
+  }
+  function loadPages() {
+    api("/api/admin/best").then(function (data) {
+      bestYears = data.years || [];
+      var rows = bestYears.slice().reverse().map(function (y) {
+        return '<div class="page-row" data-year="' + y.year + '"><span>Best of ' + y.year + '</span><span class="meta">年間ベスト</span></div>';
+      }).join("");
+      $("pagesList").innerHTML = rows +
+        '<div class="page-row" data-info="1"><span>インフォ</span><span class="meta">固定ページ</span></div>';
+      Array.prototype.forEach.call($("pagesList").children, function (row) {
+        row.addEventListener("click", function () {
+          if (row.dataset.info) { showPane("info"); return; }
+          var y = Number(row.dataset.year);
+          showPane("best");
+          setTimeout(function () {
+            $("bestExisting").value = String(y);
+            fillBest(bestYears.filter(function (e) { return e.year === y; })[0] || null);
+          }, 300);
+        });
+      });
+    });
   }
   $("menuReviews").addEventListener("click", function () { showPane("reviews"); });
-  $("menuBest").addEventListener("click", function () { showPane("best"); });
+  $("menuNewReview").addEventListener("click", function () { showPane("reviews"); fillForm(null); });
+  $("menuPages").addEventListener("click", function () { showPane("pages"); });
+  $("menuBest").addEventListener("click", function () { showPane("best"); setTimeout(function(){ fillBest(null); $("bestExisting").value=""; },300); });
   $("menuInfo").addEventListener("click", function () { showPane("info"); });
 
   function infoShowMsg(text, ok) {
