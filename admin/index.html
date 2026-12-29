@@ -859,7 +859,7 @@
       html += bestRow(name, "bb" + i, line.replace(/^[^：:]+[：:]\s*/, ""));
     });
     var yr = Number($("bestYear").value);
-    var cands = reviews.filter(function (r) { return !yr || r.year === yr; })
+    var cands = reviews.filter(function (r) { return yr && r.year === yr; })
       .map(function (r) { return r.artist + " / " + r.album; });
     html += '<datalist id="bestCandidates">' + cands.map(function (c) {
       return '<option value="' + c.replace(/&/g,"&amp;").replace(/"/g,"&quot;") + '">';
@@ -966,6 +966,11 @@
       infoShowMsg("インフォを保存しました。", true);
     }).catch(function (e) { infoShowMsg(e.message, false); })
       .then(function () { $("infoSaveBtn").disabled = false; });
+  });
+  $("bestYear").addEventListener("change", function () {
+    var cur = collectBest();
+    buildBestForm({ albums: cur.albums.map(function(a,i){return [i+1,a.artist,a.album];}),
+      departments: cur.departments.map(function(d){return [d.title,d.lines];}) });
   });
   $("bestExisting").addEventListener("change", function () {
     var y = Number($("bestExisting").value);
