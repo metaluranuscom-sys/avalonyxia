@@ -259,15 +259,14 @@
   .wp-menu .topbar .btn{padding:5px 10px;font-size:13px}
   .wp-menu.collapsed .topbar h1,.wp-menu.collapsed .topbar a{display:none}
   .wp-menu{top:0;height:100dvh}
-  @media(max-width:820px){
-    .wp-main{padding-top:54px}
-    .list-pane{max-height:none}
-    .row{flex-direction:column;gap:0}
-    .row .field{min-width:0}
-    .filters{flex-wrap:wrap}
-    .filters input[type="search"]{flex:1 1 100%}
-    .editor-pane{padding:14px 14px 60px}
-  }
+  html[data-theme="light"] .wp-menu{background:#fdfbf5;border-right-color:#d8d2c2;color:#22302a}
+  html[data-theme="light"] .wp-menu h3{color:#5c7268}
+  html[data-theme="light"] .wp-menu>button{color:#22302a}
+  html[data-theme="light"] .wp-menu>button:hover{background:#efe9da}
+  html[data-theme="light"] .wp-menu>button.active{background:#0a9a72;color:#fff}
+  html[data-theme="light"] .menu-account{border-top-color:#d8d2c2}
+  html[data-theme="light"] .menu-account .user{color:#5c7268}
+  html[data-theme="light"] #menuCollapse{border-top-color:#d8d2c2}
 </style>
 </head>
 <body>
@@ -487,14 +486,14 @@
 
   function api(path, options) {
     options = options || {};
-    options.headers = { "content-type": "application/json" }; options.cache = "no-store";
+    options.headers = { "content-type": "application/json" };
     return fetch(path, options).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (data) {
         if (!res.ok) {
           throw new Error(
             res.status === 401
               ? "ログインが必要です。再読み込みしてGoogleでログインしてください。"
-              : (data.error || ("エラー " + res.status + " (" + path + ")"))
+              : (data.error || ("エラー " + res.status))
           );
         }
         return data;
