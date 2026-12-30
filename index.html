@@ -697,7 +697,7 @@ function isInfinity(r){
   return r.artist==="ULI JON ROTH" && r.album==="Prologue to the Symphonic Legends";
 }
 function scoreText(r){return isInfinity(r) ? "∞" : String(r.score);}
-function jacketSrc(r){return "assets/cd_artwork/" + r.artwork;}
+function jacketSrc(r){var a=(r&&r.artwork)||"";if(a.indexOf("upload:")===0)return "/api/jackets/"+a.slice(7);return "assets/cd_artwork/"+a;}
 function jacketAlt(r){return r.artist + " / " + r.album + " ジャケット";}
 
 /* ---------- full list views (alpha / score / posted / release): search, staged display ---------- */
