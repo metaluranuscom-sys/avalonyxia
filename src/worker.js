@@ -1312,8 +1312,9 @@ async function reviewMeta(env, request) {
     const r = results.find((x) => (x.slug || SLUGS[x.id] || slugify(x.artist + " " + x.album) + "-" + x.id) === slug);
     if (!r) return "";
     const origin = new URL(request.url).origin;
-    const title = r.artist + "『" + r.album + "』(" + r.year + ") Score " + r.score + " | AvalonyxiA";
-    const desc = r.artist + "『" + r.album + "』のレビュー。Score " + r.score + "/100。AvalonyxiA — Slave to the Rapture of Heavy Metal";
+    const scoreLabel = (r.artist === "ULI JON ROTH" && r.album === "Prologue to the Symphonic Legends") ? "∞" : r.score;
+    const title = r.artist + "『" + r.album + "』(" + r.year + ") Score " + scoreLabel + " | AvalonyxiA";
+    const desc = r.artist + "『" + r.album + "』のレビュー。Score " + scoreLabel + (scoreLabel === "∞" ? "" : "/100") + "。AvalonyxiA — Slave to the Rapture of Heavy Metal";
     const img = r.artwork ? origin + (r.artwork.startsWith("upload:") ? "/api/jackets/" + r.artwork.slice(7) : "/cd_artwork/" + r.artwork) : "";
     const url = origin + "/r/" + slug;
     return "<title>" + escAttr(title) + "</title>" +
