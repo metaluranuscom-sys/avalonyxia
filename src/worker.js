@@ -1344,7 +1344,7 @@ async function serveIndex(env, request) {
     if (results.length) {
       const raw = results.map((r) => [r.artist, r.album, r.year, r.label, r.score, r.initial, r.artwork, r.body]);
       const rawJson = JSON.stringify(raw).replace(/</g, "\\u003c");
-      html = html.replace(/var RAW_REVIEWS = \[[\s\S]*?\];\n(?=var REVIEWS)/, "var RAW_REVIEWS = " + rawJson + ";\n");
+      html = html.replace(/var RAW_REVIEWS = \[[\s\S]*?\];\n(?=\/\* WordPress post_id)/, "var RAW_REVIEWS = " + rawJson + ";\n");
       html = html.replace(/var POST_IDS = \[[^\]]*\];/, "var POST_IDS = " + JSON.stringify(results.map((r) => r.id)) + ";");
       html = html.split("全979件").join("全" + results.length + "件");
     }
