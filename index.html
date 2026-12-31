@@ -429,6 +429,10 @@ footer a{display:inline-flex;align-items:center;min-height:32px}
     filter:drop-shadow(0 1px 0 rgba(255,252,242,.65)) drop-shadow(0 2px 1px rgba(43,38,31,.16));
   }
 }
+/* ヒーローごとにサイト名の質感を変える: ニュクス=鉄(従来) / ブリュンヒルデ=青銅 / ルシファー=氷 */
+.hero.brynhildr{--iron:linear-gradient(180deg,#c9a45c 0%,#9a7434 16%,#7d5c28 34%,#a8843e 48%,#5e451e 70%,#3f2f14 88%,#6e5326 100%);--hero-gold:#8a6420}
+.hero.lucifer{--iron:linear-gradient(180deg,#e8f2f6 0%,#b9d2de 18%,#8fb2c4 38%,#c7dde8 52%,#6d93a8 72%,#4d6f83 88%,#87a9bc 100%);--hero-gold:#5d7f92}
+.hero.lucifer .hero-logo h1{-webkit-text-stroke:.45px rgba(38,58,72,.55)}
 @media print{
   .hero-logo h1,.brand-name,footer .logo-sm{
     color:var(--ink);background:none;filter:none;-webkit-text-stroke:0;
@@ -498,14 +502,15 @@ footer a{display:inline-flex;align-items:center;min-height:32px}
       <script>
       (function(){
         var heroes=[
-          ["assets/hero-brynhildr-20261231.webp","斧槍と盾を持つブリュンヒルデの白大理石像"],
-          ["assets/hero-20261231.webp","天使の翼と悪魔の翼を持つニュクスの白大理石像",1],
-          ["assets/hero-lucifer-20261231.webp","氷の剣と血の涙のルシファーの白大理石像"]
+          ["assets/hero-brynhildr-20261231.webp","斧槍と盾を持つブリュンヒルデの白大理石像",0,"brynhildr"],
+          ["assets/hero-20261231.webp","天使の翼と悪魔の翼を持つニュクスの白大理石像",1,"nyx"],
+          ["assets/hero-lucifer-20261231.webp","氷の剣と血の涙のルシファーの白大理石像",0,"lucifer"]
         ];
         var pick=heroes[Math.floor(Math.random()*heroes.length)];
         var img=document.getElementById("heroImg");
         img.src=pick[0]; img.alt=pick[1]; img.style.visibility="visible";
         document.querySelector(".hero-mural").style.display=pick[2]?"":"none";
+        document.querySelector(".hero").classList.add(pick[3]);
       })();
       </script>
       <div class="hero-logo">
