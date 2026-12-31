@@ -498,14 +498,16 @@ footer a{display:inline-flex;align-items:center;min-height:32px}
       (function(){
         var heroes=[
           ["assets/hero-brynhildr-20261231.webp","斧槍と盾を持つブリュンヒルデの白大理石像"],
-          ["assets/hero-nyx-current2-20261231.webp","天使の翼と悪魔の翼を持つニュクスの白大理石像"],
+          ["assets/hero-20261231.webp","天使の翼と悪魔の翼を持つニュクスの白大理石像",1],
           ["assets/hero-lucifer-20261231.webp","氷の剣と血の涙のルシファーの白大理石像"]
         ];
         var pick=heroes[Math.floor(Math.random()*heroes.length)];
         var img=document.getElementById("heroImg");
         img.src=pick[0]; img.alt=pick[1]; img.style.visibility="visible";
+        document.querySelector(".hero-mural").style.display=pick[2]?"":"none";
       })();
       </script>
+      <div class="hero-mural" aria-hidden="true"></div>
       <div class="hero-logo">
         <h1>AvalonyxiA</h1>
         <p aria-label="Slave to the Rapture of Heavy Metal"><span aria-hidden="true">Slave</span><span aria-hidden="true">to</span><span aria-hidden="true">the</span><span aria-hidden="true">Rapture</span><span aria-hidden="true">of</span><span aria-hidden="true">Heavy</span><span aria-hidden="true">Metal</span></p>
