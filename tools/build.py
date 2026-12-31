@@ -115,7 +115,7 @@ def main():
         (DIST / "assets").mkdir(parents=True, exist_ok=True)
         shutil.copyfile(mural, DIST / "assets" / mural.name)
         print("hero mural -> dist/assets/" + mural.name)
-    for name in ["hero-20261231.webp", "hero-brynhildr-wide-20261231.webp", "hero-lucifer-20261231.webp"]:
+    for name in ["hero-20261231.webp", "hero-brynhildr-wide-20261231.webp", "hero-lucifer-wide-20261231.webp"]:
         src = ROOT / "assets" / name
         if src.is_file():
             (DIST / "assets").mkdir(parents=True, exist_ok=True)
@@ -128,7 +128,7 @@ def main():
         "  Cache-Control: public, max-age=31536000, immutable\n"
         "/assets/hero-brynhildr-wide-20261231.webp\n"
         "  Cache-Control: public, max-age=31536000, immutable\n"
-        "/assets/hero-lucifer-20261231.webp\n"
+        "/assets/hero-lucifer-wide-20261231.webp\n"
         "  Cache-Control: public, max-age=31536000, immutable\n",
         encoding="utf-8",
     )
