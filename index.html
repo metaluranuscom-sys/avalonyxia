@@ -506,7 +506,8 @@ footer a{display:inline-flex;align-items:center;min-height:32px}
           ["assets/hero-20261231.webp","天使の翼と悪魔の翼を持つニュクスの白大理石像",1,"nyx"],
           ["assets/hero-lucifer-20261231.webp","氷の剣と血の涙のルシファーの白大理石像",0,"lucifer"]
         ];
-        var pick=heroes[Math.floor(Math.random()*heroes.length)];
+        var want=new URLSearchParams(location.search).get("hero");
+        var pick=heroes.filter(function(h){return h[3]===want;})[0]||heroes[Math.floor(Math.random()*heroes.length)];
         var img=document.getElementById("heroImg");
         img.src=pick[0]; img.alt=pick[1]; img.style.visibility="visible";
         document.querySelector(".hero-mural").style.display=pick[2]?"":"none";
