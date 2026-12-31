@@ -20,7 +20,7 @@
   --wine:#7d2434; --wine-bg:#6f1d2d; --wine-ink:#fff4f5;
   --hero-ink:#2c2925; --hero-gold:#87611d;
   /* サイト名の材質: 鋳鉄〜石彫り。上辺の擦れた明るさ→中腹の石の層→底の黒鉄、艶はなし */
-  --iron:linear-gradient(180deg,#7d7261 0%,#554d42 14%,#453f36 30%,#5a5145 42%,#2b2721 64%,#171512 86%,#3a342c 100%);
+  --iron:#6a6053;
   --iron-small:linear-gradient(180deg,#5d554a 0%,#37322c 45%,#1e1b18 85%,#332e28 100%);
 }
 *{box-sizing:border-box}
@@ -124,7 +124,7 @@ header{padding:18px 0 0}
 @media (forced-colors:active){.hero-mural{display:none}}
 .hero-logo h1{
   margin:0;font-family:"Cormorant Garamond",serif;font-weight:500;
-  font-size:clamp(1.7rem,4vw,2.4rem);line-height:1;letter-spacing:.06em;
+  font-size:clamp(1.35rem,3.1vw,1.9rem);line-height:1;letter-spacing:.06em;
   color:var(--hero-ink);
 }
 .hero-logo p{display:flex;justify-content:space-between;margin:6px -.07em 0 0;font-size:clamp(.4rem,.9vw,.54rem);letter-spacing:.07em;color:var(--hero-gold);text-transform:uppercase;white-space:nowrap}
@@ -493,11 +493,19 @@ footer a{display:inline-flex;align-items:center;min-height:32px}
 <header id="topHero">
   <div class="wrap">
     <div class="hero">
-      <picture>
-        <source media="(max-width:700px)" srcset="assets/hero-mobile-20261231.webp">
-        <img src="assets/hero-20261231.webp" alt="明るいアイボリーの背景に佇む、すらりとした美しい女性の白大理石像。全体が同じ大理石の色で、左側は天使の羽根の翼、右側は爪のあるコウモリのような悪魔の膜翼。大きくゆるやかに流れる髪、星と三日月の彫り込み、天使側の左手には表紙に十字を彫った閉じた聖書、夜側の手には斜め下向きに構えた細身のレイピアを持ち、夜の女神ニュクスを表す" fetchpriority="high">
-      </picture>
-      <div class="hero-mural" aria-hidden="true"></div>
+      <img id="heroImg" alt="" fetchpriority="high" style="visibility:hidden">
+      <script>
+      (function(){
+        var heroes=[
+          ["assets/hero-brynhildr-20261231.webp","斧槍と盾を持つブリュンヒルデの白大理石像"],
+          ["assets/hero-nyx-20261231.webp","夜の女神ニュクスの白大理石像"],
+          ["assets/hero-lucifer-20261231.webp","氷の剣と血の涙のルシファーの白大理石像"]
+        ];
+        var pick=heroes[Math.floor(Math.random()*heroes.length)];
+        var img=document.getElementById("heroImg");
+        img.src=pick[0]; img.alt=pick[1]; img.style.visibility="visible";
+      })();
+      </script>
       <div class="hero-logo">
         <h1>AvalonyxiA</h1>
         <p aria-label="Slave to the Rapture of Heavy Metal"><span aria-hidden="true">Slave</span><span aria-hidden="true">to</span><span aria-hidden="true">the</span><span aria-hidden="true">Rapture</span><span aria-hidden="true">of</span><span aria-hidden="true">Heavy</span><span aria-hidden="true">Metal</span></p>
