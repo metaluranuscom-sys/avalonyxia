@@ -407,7 +407,6 @@ function publicShape(r) {
     score: r.score,
     initial: r.initial,
     artwork: r.artwork,
-    body: r.body,
     postId: r.id,
     slug: r.slug || SLUGS[r.id] || slugify(r.artist + " " + r.album) + "-" + r.id,
   };
@@ -496,11 +495,23 @@ function normalizeReview(input) {
 async function publicReviews(env, request) {
   await ensureDb(env, request);
   const { results } = await env.DB.prepare(
-    `SELECT id, idx, artist, album, year, label, score, initial, artwork, body, slug
+    `SELECT id, idx, artist, album, year, label, score, initial, artwork, slug
        FROM reviews WHERE status = 'publish' ORDER BY idx ASC`
   ).all();
   return json(results.map(publicShape), 200, {
     "cache-control": "public, max-age=30",
+  });
+}
+
+async function publicReviewBody(env, request, id) {
+  if (!/^\d+$/.test(id)) return fail(400, "bad review id");
+  await ensureDb(env, request);
+  const row = await env.DB.prepare(
+    "SELECT id, body FROM reviews WHERE id = ? AND status = 'publish'"
+  ).bind(Number(id)).first();
+  if (!row) return fail(404, "review not found");
+  return json({ id: row.id, body: row.body }, 200, {
+    "cache-control": "public, max-age=60",
   });
 }
 
@@ -1338,11 +1349,11 @@ async function serveIndex(env, request) {
   try {
     await ensureDb(env, request);
     const { results } = await env.DB.prepare(
-      `SELECT id, idx, artist, album, year, label, score, initial, artwork, body
+      `SELECT id, idx, artist, album, year, label, score, initial, artwork
          FROM reviews WHERE status = 'publish' ORDER BY idx ASC`
     ).all();
     if (results.length) {
-      const raw = results.map((r) => [r.artist, r.album, r.year, r.label, r.score, r.initial, r.artwork, r.body]);
+      const raw = results.map((r) => [r.artist, r.album, r.year, r.label, r.score, r.initial, r.artwork, ""]);
       const rawJson = JSON.stringify(raw).replace(/</g, "\\u003c");
       html = html.replace(/var RAW_REVIEWS = \[[\s\S]*?\];\n(?=\/\* WordPress post_id)/, "var RAW_REVIEWS = " + rawJson + ";\n");
       html = html.replace(/var POST_IDS = \[[^\]]*\];/, "var POST_IDS = " + JSON.stringify(results.map((r) => r.id)) + ";");
@@ -1417,6 +1428,10 @@ export default {
       if (path === "/api/public/reviews") {
         if (request.method !== "GET") return fail(405, "method not allowed");
         return publicReviews(env, request);
+      }
+      if (path.startsWith("/api/public/reviews/")) {
+        if (request.method !== "GET") return fail(405, "method not allowed");
+        return publicReviewBody(env, request, decodeURIComponent(path.slice("/api/public/reviews/".length)));
       }
 
       if (path === "/api/public/best") {
