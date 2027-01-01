@@ -508,16 +508,33 @@ async function publishedReviews(env, request) {
     }
   } catch (e) {}
   await ensureDb(env, request);
-  const { results } = await env.DB.prepare(
-    `SELECT id, idx, artist, album, year, label, score, initial, artwork, slug
-       FROM reviews WHERE status = 'publish' ORDER BY idx ASC`
-  ).all();
+  // スナップショット1行だけ読む (984行読みを回避)
+  let results = null;
+  try {
+    const snap = await env.DB.prepare("SELECT value FROM meta WHERE key = 'pub_snapshot'").first();
+    if (snap && snap.value) results = JSON.parse(snap.value);
+  } catch (e) {}
+  if (!results) results = await rebuildSnapshot(env);
   pubCache = { at: Date.now(), rows: results };
   try {
     await caches.default.put(cacheKey, new Response(JSON.stringify(results), {
       headers: { "content-type": "application/json", "cache-control": "public, max-age=120" },
     }));
   } catch (e) {}
+  return results;
+}
+
+async function rebuildSnapshot(env) {
+  const { results } = await env.DB.prepare(
+    `SELECT id, idx, artist, album, year, label, score, initial, artwork, slug
+       FROM reviews WHERE status = 'publish' ORDER BY idx ASC`
+  ).all();
+  try {
+    await env.DB.prepare(
+      "INSERT INTO meta (key, value) VALUES ('pub_snapshot', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+    ).bind(JSON.stringify(results)).run();
+  } catch (e) {}
+  pubCache = { at: Date.now(), rows: results };
   return results;
 }
 
@@ -739,6 +756,7 @@ async function adminCreate(env, request) {
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ).bind(row.id, row.idx, value.artist, value.album, value.year, value.label,
              value.score, value.initial, value.artwork, value.body, value.status, value.slug, now).run();
+      await rebuildSnapshot(env).catch(() => {});
       return adminGet(env, request, row.id);
     } catch (e) {
       if (!/UNIQUE|PRIMARY KEY/i.test(String(e && e.message))) throw e;
@@ -766,6 +784,7 @@ async function adminUpdate(env, request, id) {
   ).bind(value.artist, value.album, value.year, value.label, value.score,
          value.initial, value.artwork, value.body, value.status, value.slug,
          new Date().toISOString(), id).run();
+  await rebuildSnapshot(env).catch(() => {});
   return adminGet(env, request, id);
 }
 
@@ -774,6 +793,7 @@ async function adminDelete(env, request, id) {
   const res = await env.DB.prepare("DELETE FROM reviews WHERE id = ?").bind(id).run();
   const changed = res && res.meta ? res.meta.changes : 0;
   if (!changed) return fail(404, "review not found");
+  await rebuildSnapshot(env).catch(() => {});
   // Note: an uploaded jacket blob, if any, is left in the jackets table.
   return json({ deleted: id });
 }
