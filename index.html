@@ -841,7 +841,7 @@ function filtered(){
     }
     if(state.mode==="alpha") return releaseKey(a).localeCompare(releaseKey(b)) || a.artist.localeCompare(b.artist) || a.album.localeCompare(b.album); /* alpha: release year, oldest first */
     if(state.mode==="release") return releaseKey(a).localeCompare(releaseKey(b)) || a.artist.localeCompare(b.artist) || a.album.localeCompare(b.album); /* release: release year, oldest first (same convention as alpha / artist) */
-    return (state.postedDir==="asc") ? a.postId-b.postId : b.postId-a.postId; /* posted: article creation order */
+    return (state.postedDir==="asc") ? a.idx-b.idx : b.idx-a.idx; /* posted: publish order */
   });
   return list;
 }
@@ -892,7 +892,7 @@ grid.addEventListener("click",onCardClick);
 /* ---------- top page: latest 15 only (creation order, no scores) ---------- */
 var latestGrid=document.getElementById("latestGrid");
 function renderLatest(){
-  var latest=REVIEWS.slice().sort(function(a,b){return b.postId-a.postId;}).slice(0,15);
+  var latest=REVIEWS.slice().sort(function(a,b){return b.idx-a.idx;}).slice(0,15);
   latestGrid.innerHTML=latest.map(function(r){return cardHTML(r,false);}).join("");
 }
 latestGrid.addEventListener("click",onCardClick);

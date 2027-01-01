@@ -724,11 +724,16 @@ async function adminCreate(env, request) {
 
 async function adminUpdate(env, request, id) {
   await ensureDb(env, request);
-  const existing = await env.DB.prepare("SELECT id FROM reviews WHERE id = ?").bind(id).first();
+  const existing = await env.DB.prepare("SELECT id, status FROM reviews WHERE id = ?").bind(id).first();
   if (!existing) return fail(404, "review not found");
   const { value, error } = normalizeReview(await request.json().catch(() => null));
   if (error) return fail(400, error);
   if (await slugTaken(env, value.slug, id)) return fail(400, "slug already in use");
+  // 公開順: 下書き→公開の瞬間に末尾へ移す (idx が掲載順)
+  if (existing.status !== "publish" && value.status === "publish") {
+    const m = await env.DB.prepare("SELECT COALESCE(MAX(idx), -1) + 1 AS idx FROM reviews").first();
+    await env.DB.prepare("UPDATE reviews SET idx = ? WHERE id = ?").bind(m.idx, id).run();
+  }
   await env.DB.prepare(
     `UPDATE reviews SET artist = ?, album = ?, year = ?, label = ?, score = ?,
        initial = ?, artwork = ?, body = ?, status = ?, slug = ?, updated_at = ?
