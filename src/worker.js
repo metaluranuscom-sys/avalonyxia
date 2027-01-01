@@ -497,12 +497,27 @@ function normalizeReview(input) {
 let pubCache = null;
 async function publishedReviews(env, request) {
   if (pubCache && Date.now() - pubCache.at < 120000) return pubCache.rows;
+  // エッジキャッシュ: isolateをまたいで共有される
+  const cacheKey = new Request(new URL("/__cache/published-reviews", request.url));
+  try {
+    const hit = await caches.default.match(cacheKey);
+    if (hit) {
+      const rows = await hit.json();
+      pubCache = { at: Date.now(), rows };
+      return rows;
+    }
+  } catch (e) {}
   await ensureDb(env, request);
   const { results } = await env.DB.prepare(
     `SELECT id, idx, artist, album, year, label, score, initial, artwork, slug
        FROM reviews WHERE status = 'publish' ORDER BY idx ASC`
   ).all();
   pubCache = { at: Date.now(), rows: results };
+  try {
+    await caches.default.put(cacheKey, new Response(JSON.stringify(results), {
+      headers: { "content-type": "application/json", "cache-control": "public, max-age=120" },
+    }));
+  } catch (e) {}
   return results;
 }
 
