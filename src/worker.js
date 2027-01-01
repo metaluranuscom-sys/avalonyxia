@@ -492,12 +492,22 @@ function normalizeReview(input) {
 /* public API                                                          */
 /* ------------------------------------------------------------------ */
 
-async function publicReviews(env, request) {
+
+// D1無料枠の行読み上限対策: 公開一覧は2分キャッシュ
+let pubCache = null;
+async function publishedReviews(env, request) {
+  if (pubCache && Date.now() - pubCache.at < 120000) return pubCache.rows;
   await ensureDb(env, request);
   const { results } = await env.DB.prepare(
     `SELECT id, idx, artist, album, year, label, score, initial, artwork, slug
        FROM reviews WHERE status = 'publish' ORDER BY idx ASC`
   ).all();
+  pubCache = { at: Date.now(), rows: results };
+  return results;
+}
+
+async function publicReviews(env, request) {
+  const results = await publishedReviews(env, request);
   return json(results.map(publicShape), 200, {
     "cache-control": "public, max-age=30",
   });
@@ -1352,11 +1362,7 @@ async function serveIndex(env, request) {
   if (!res.ok || !type.includes("text/html")) return res;
   let html = await res.text();
   try {
-    await ensureDb(env, request);
-    const { results } = await env.DB.prepare(
-      `SELECT id, idx, artist, album, year, label, score, initial, artwork
-         FROM reviews WHERE status = 'publish' ORDER BY idx ASC`
-    ).all();
+    const results = await publishedReviews(env, request);
     if (results.length) {
       const raw = results.map((r) => [r.artist, r.album, r.year, r.label, r.score, r.initial, r.artwork, ""]);
       const rawJson = JSON.stringify(raw).replace(/</g, "\\u003c");
