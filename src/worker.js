@@ -121,6 +121,7 @@ async function initDb(env, request) {
   ]);
 
   try { await env.DB.prepare("ALTER TABLE reviews ADD COLUMN slug TEXT NOT NULL DEFAULT ''").run(); } catch (e) {}
+  try { await env.DB.prepare("ALTER TABLE reviews ADD COLUMN release_date TEXT NOT NULL DEFAULT ''").run(); } catch (e) {}
   for (const [y, data] of Object.entries(SEED_BEST)) {
     await env.DB.prepare("INSERT OR IGNORE INTO best_years (year, data, updated_at) VALUES (?, ?, '')")
       .bind(Number(y), JSON.stringify(data)).run();
@@ -403,6 +404,7 @@ function publicShape(r) {
     artist: r.artist,
     album: r.album,
     year: r.year,
+    date: r.release_date || "",
     label: r.label,
     score: r.score,
     initial: r.initial,
@@ -420,6 +422,7 @@ function adminShape(r, withBody) {
     artist: r.artist,
     album: r.album,
     year: r.year,
+    date: r.release_date || "",
     label: r.label,
     score: r.score,
     initial: r.initial,
@@ -478,6 +481,10 @@ function normalizeReview(input) {
   }
 
   const label = String(input.label || "").trim().slice(0, 200);
+  const date = String(input.date != null ? input.date : (input.release_date || "")).trim();
+  if (date && !/^\d{4}-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?$/.test(date)) {
+    return { error: "date must be YYYY-MM or YYYY-MM-DD" };
+  }
   let slug = String(input.slug || "").trim().toLowerCase();
   if (slug && !/^[a-z0-9][a-z0-9_-]{0,119}$/.test(slug)) {
     return { error: "slug must be lowercase letters, digits, - or _" };
@@ -485,7 +492,7 @@ function normalizeReview(input) {
   const body = String(input.body || "");
   if (body.length > 200000) return { error: "body too long" };
 
-  return { value: { artist, album, year, label, score, initial, artwork, body, status, slug } };
+  return { value: { artist, album, year, date, label, score, initial, artwork, body, status, slug } };
 }
 
 /* ------------------------------------------------------------------ */
@@ -526,7 +533,7 @@ async function publishedReviews(env, request) {
 
 async function rebuildSnapshot(env) {
   const { results } = await env.DB.prepare(
-    `SELECT id, idx, artist, album, year, label, score, initial, artwork, slug
+    `SELECT id, idx, artist, album, year, release_date, label, score, initial, artwork, slug
        FROM reviews WHERE status = 'publish' ORDER BY idx ASC`
   ).all();
   try {
@@ -711,7 +718,7 @@ async function adminList(env, request, url) {
     binds.push(like, like, like);
   }
   const sql =
-    `SELECT id, idx, artist, album, year, label, score, initial, artwork, status, slug, updated_at
+    `SELECT id, idx, artist, album, year, release_date, label, score, initial, artwork, status, slug, updated_at
        FROM reviews` +
     (where.length ? " WHERE " + where.join(" AND ") : "") +
     " ORDER BY idx ASC LIMIT 2000";
@@ -752,9 +759,9 @@ async function adminCreate(env, request) {
     try {
       await env.DB.prepare(
         `INSERT INTO reviews
-           (id, idx, artist, album, year, label, score, initial, artwork, body, status, slug, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      ).bind(row.id, row.idx, value.artist, value.album, value.year, value.label,
+           (id, idx, artist, album, year, release_date, label, score, initial, artwork, body, status, slug, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).bind(row.id, row.idx, value.artist, value.album, value.year, value.date, value.label,
              value.score, value.initial, value.artwork, value.body, value.status, value.slug, now).run();
       await rebuildSnapshot(env).catch(() => {});
       return adminGet(env, request, row.id);
@@ -778,10 +785,10 @@ async function adminUpdate(env, request, id) {
     await env.DB.prepare("UPDATE reviews SET idx = ? WHERE id = ?").bind(m.idx, id).run();
   }
   await env.DB.prepare(
-    `UPDATE reviews SET artist = ?, album = ?, year = ?, label = ?, score = ?,
+    `UPDATE reviews SET artist = ?, album = ?, year = ?, release_date = ?, label = ?, score = ?,
        initial = ?, artwork = ?, body = ?, status = ?, slug = ?, updated_at = ?
      WHERE id = ?`
-  ).bind(value.artist, value.album, value.year, value.label, value.score,
+  ).bind(value.artist, value.album, value.year, value.date, value.label, value.score,
          value.initial, value.artwork, value.body, value.status, value.slug,
          new Date().toISOString(), id).run();
   await rebuildSnapshot(env).catch(() => {});
@@ -927,6 +934,7 @@ async function agentCreateDraft(env, request) {
   }
 
   await ensureDb(env, request);
+  if (await slugTaken(env, value.slug, null)) return fail(400, "slug already in use");
   if (jacket) await insertJacket(env, jacket);
 
   const now = new Date().toISOString();
@@ -937,15 +945,16 @@ async function agentCreateDraft(env, request) {
     try {
       await env.DB.prepare(
         `INSERT INTO reviews
-           (id, idx, artist, album, year, label, score, initial, artwork, body, status, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?)`
-      ).bind(row.id, row.idx, value.artist, value.album, value.year, value.label,
-             value.score, value.initial, value.artwork, value.body, now).run();
+           (id, idx, artist, album, year, release_date, label, score, initial, artwork, body, status, slug, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?)`
+      ).bind(row.id, row.idx, value.artist, value.album, value.year, value.date, value.label,
+             value.score, value.initial, value.artwork, value.body, value.slug, now).run();
       return json({
         id: row.id,
-        slug: slugify(value.artist + " " + value.album) + "-" + row.id,
+        slug: value.slug || slugify(value.artist + " " + value.album) + "-" + row.id,
         status: "draft",
         artwork: value.artwork,
+        date: value.date,
       }, 201);
     } catch (e) {
       if (!/UNIQUE|PRIMARY KEY/i.test(String(e && e.message))) throw e;
@@ -974,14 +983,55 @@ async function agentUpdateDraft(env, request, id) {
     sets.push("score = ?");
     binds.push(s);
   }
+  const rawDate = input.date != null ? input.date : input.release_date;
+  if (rawDate != null) {
+    const date = String(rawDate).trim();
+    if (date && !/^\d{4}-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?$/.test(date)) {
+      return fail(400, "date must be YYYY-MM or YYYY-MM-DD");
+    }
+    sets.push("release_date = ?");
+    binds.push(date);
+  }
+  let slug = null;
+  if (input.slug != null) {
+    slug = String(input.slug).trim().toLowerCase();
+    if (slug && !/^[a-z0-9][a-z0-9_-]{0,119}$/.test(slug)) {
+      return fail(400, "slug must be lowercase letters, digits, - or _");
+    }
+    sets.push("slug = ?");
+    binds.push(slug);
+  }
+  let artwork = null;
+  if (input.artwork != null) {
+    artwork = String(input.artwork).trim();
+    if (artwork.length > 255 || /[<>"'\s]/.test(artwork) || artwork.includes("..")) {
+      return fail(400, "artwork must be a plain filename or upload:<name>");
+    }
+  }
+  let jacket = null;
+  if (input.jacket != null) {
+    jacket = decodeJacket(input.jacket);
+    if (jacket.error) return fail(jacket.status, jacket.error);
+    artwork = "upload:" + jacket.name;
+  }
+  if (artwork != null) {
+    sets.push("artwork = ?");
+    binds.push(artwork);
+  }
   if (!sets.length) return fail(400, "nothing to update");
   await ensureDb(env, request);
+  const draft = await env.DB.prepare(
+    "SELECT id FROM reviews WHERE id = ? AND status = 'draft'"
+  ).bind(id).first();
+  if (!draft) return fail(404, "draft not found");
+  if (slug && await slugTaken(env, slug, id)) return fail(400, "slug already in use");
+  if (jacket) await insertJacket(env, jacket);
   // Drafts only: a published review can never be touched through here.
   const res = await env.DB.prepare(
     `UPDATE reviews SET ${sets.join(", ")}, updated_at = ? WHERE id = ? AND status = 'draft'`
   ).bind(...binds, new Date().toISOString(), id).run();
   if (!res.meta || res.meta.changes !== 1) return fail(404, "draft not found");
-  return json({ id, status: "draft", updated: true });
+  return json({ id, status: "draft", updated: true, artwork, slug });
 }
 
 async function adminApi(env, request, url, auth) {
